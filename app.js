@@ -15,8 +15,8 @@
   ];
 
   // Bump these for each release; the number shows in the footer, the ⋯ menu and the About page.
-  const APP_VERSION = '1.6.1';
-  const APP_RELEASED = '2026-11-26';
+  const APP_VERSION = '1.13.0';
+  const APP_RELEASED = '2026-12-03';
 
   const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -56,6 +56,11 @@
     palette: ico('M10 3a7 7 0 1 0 0 14c1.1 0 1.6-.8 1.3-1.6-.3-.9.1-1.9 1.2-1.9H14a3 3 0 0 0 3-3C17 6 14 3 10 3zM6.6 9.2v.01M9 6.6v.01M12.4 7v.01'),
     movie: ico('M9.1 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM14.6 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM4 9h7a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 4 9zM12.5 11.5l5-2v7l-5-2'),
     movieOff: ico('M9.1 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM14.6 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM4 9h7a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 4 9zM12.5 11.5l5-2v7l-5-2M3 2.5l14 15'),
+    recap: ico('M3 4h14v9.5H3zM7 17h6M10 13.5V17M8.6 6.6v4.4l3.9-2.2z'),
+    prev: ico('M5 4v12M16 4.5v11L7 10z'),
+    next: ico('M15 4v12M4 4.5v11L13 10z'),
+    play: ico('M6 3.8l10 6.2-10 6.2z'),
+    pause: ico('M6.5 4v12M13.5 4v12'),
     soundOn: ico('M3.5 8v4h3l4 3V5l-4 3h-3zM13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5a6.5 6.5 0 0 1 0 10'),
     soundOff: ico('M3.5 8v4h3l4 3V5l-4 3h-3zM13.5 8l4 4M17.5 8l-4 4'),
     help: ico('M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM7.9 8a2.1 2.1 0 1 1 3.3 1.7c-.7.5-1.2.9-1.2 1.8M10 14v.01'),
@@ -414,6 +419,7 @@
       preview: document.documentElement.dataset.preview === 'off' ? 'off' : 'on',
       fx: fxOn ? 'on' : 'off',
       sound: fxSound ? 'on' : 'off',
+      recap: { ...recapPrefs },
     })).catch(() => { /* the banner already tells the user saving is unavailable */ });
   }
 
@@ -610,6 +616,8 @@
 
   let fxOn = true;          // user setting (lists/settings.json)
   let fxSound = false;      // whoosh + thud, off unless the user turns it on
+  let rcActive = false;     // ReCap is on screen: it has its own sound setting
+  const recapPrefs = { order: 'down', numbering: 'tier', speed: 'normal', advance: 'auto', sound: true, autoClose: false, summary: false, titles: false, effects: ['flip'] };
   const flying = new Set(); // ids of tiles currently hidden because their flyer is in the air
   const landing = new Set(); // ids whose flyer is on its way to a new place (so closing a dialog must not reveal them early)
   const fxLayer = h('div', 'fx-layer', { 'aria-hidden': 'true' });
@@ -639,7 +647,7 @@
   let audioCtx = null, noiseBuf = null;
 
   function audio() {
-    if (!fxSound) return null;
+    if (!(rcActive ? recapPrefs.sound : fxSound)) return null;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -1712,6 +1720,7 @@
       state.tiers.splice(i, 1); state.tiers.splice(i + 1, 0, tier);
       commit(); reopen();
     }, index === state.tiers.length - 1);
+    mk('ReCap this tier', 'btn-ghost span-2', () => { closePopover(); openRecapSetup(tierId); }, tier.items.length === 0);
     mk('Clear row', 'btn-ghost', () => {
       const n = tier.items.length;
       state.tray.push(...tier.items);
@@ -2631,6 +2640,8 @@
     ]);
   });
 
+  $('#recapBtn').innerHTML = ICON.recap;
+
   const fxBtn = $('#fxBtn');
   function syncFxBtn() {
     fxBtn.innerHTML = fxOn ? ICON.movie : ICON.movieOff;
@@ -2658,6 +2669,7 @@
   $('#moreBtn').addEventListener('click', () => {
     openMenu($('#moreBtn'), [
       { heading: 'This list' },
+      { label: 'ReCap…', icon: ICON.recap, sub: 'Count down tiers', onClick: () => openRecapSetup() },
       { label: 'Reset list…', icon: ICON.reset, danger: true, onClick: resetList },
       { separator: true },
       { heading: 'Help' },
@@ -2675,6 +2687,1233 @@
       { label: 'Cinematic sounds', icon: fxSound ? ICON.soundOn : ICON.soundOff, checked: fxSound, sub: fxSound ? 'On' : 'Off', onClick: toggleFxSound },
       { label: previewEnabled() ? 'Turn off hover preview' : 'Turn on hover preview', icon: previewEnabled() ? ICON.eyeOff : ICON.eye, onClick: () => previewBtn.click() },
     ]);
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* ReCap: a full-screen count-down of the games in one or more tiers.  */
+  /* Scenes: a title card per tier, one reveal per game (a mystery card  */
+  /* flips over to show the box art), then a closing grid.               */
+  /* ------------------------------------------------------------------ */
+
+  const RC_SPEEDS = { fast: 0.65, normal: 1, slow: 1.5 };
+  const recapSetup = $('#recapSetup');
+  const recapEl = $('#recapStage');
+  recapEl.tabIndex = -1;
+  const rc = {
+    open: false, plan: null, i: -1, paused: false, fs: false, sp: 1,
+    clock: { t: 0, q: [] }, raf: 0, last: 0, imgs: {}, bus: null, sceneAt: 0, idleTimer: 0,
+    el: {}, pausedAnims: [],
+  };
+  const CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z" fill="currentColor"/></svg>';
+  const BACK_MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><g fill="#0a0e1a"><rect x="7.5" y="5" width="5" height="8" rx="1"/><rect x="13.5" y="7.5" width="4.5" height="5.5" rx="1"/><rect x="19.5" y="4.5" width="5" height="8.5" rx="1"/><rect x="6" y="13" width="20" height="2.5" rx="1"/><g opacity=".5"><rect x="8" y="18" width="6" height="6" rx="1"/><rect x="15.5" y="19.5" width="5" height="4.5" rx="1"/></g><rect x="6" y="24" width="20" height="2.5" rx="1"/></g></svg>';
+
+  const RC_EFFECTS = {
+    flip: { name: 'Flip', note: 'A mystery card turns over' },
+    elastic: { name: 'Elastic', note: 'Drops in and bounces' },
+    lightspeed: { name: 'Lightspeed', note: 'Streaks in from the right' },
+    builder: { name: 'Builder', note: 'Built brick by brick' },
+    spinner: { name: 'Spinner', note: 'Spins blurred, then slows to a stop' },
+    splatter: { name: 'Splatter', note: 'Paint balloons burst on a wall' },
+    shaker: { name: 'Shaker', note: 'Rattled hard, blurred, then calms' },
+    slam: { name: 'Slam', note: 'Crashes down at the camera' },
+  };
+
+  /* --- setup dialog --- */
+
+  let recapPicked = new Set();
+
+  function recapGamesIn(ids) {
+    return state.tiers.filter((t) => ids.has(t.id)).reduce((n, t) => n + t.items.length, 0);
+  }
+
+  function syncRecapSetup() {
+    $('#recapTiers').querySelectorAll('input').forEach((c) => { c.checked = recapPicked.has(c.value); });
+    recapSetup.querySelectorAll('.rc-seg button').forEach((b) => b.setAttribute('aria-pressed', String(recapPrefs[b.dataset.opt] === b.dataset.val)));
+    $('#recapSoundChk').checked = recapPrefs.sound;
+    $('#recapCloseChk').checked = recapPrefs.autoClose;
+    $('#recapSummaryChk').checked = recapPrefs.summary;
+    $('#recapTitlesChk').checked = recapPrefs.titles;
+    $('#recapFx').querySelectorAll('input').forEach((c) => { c.checked = recapPrefs.effects.includes(c.value); });
+    $('#recapFxHint').textContent = recapPrefs.effects.length === 1 ? 'Every game is revealed this way.' : `Each game gets a random one of these ${recapPrefs.effects.length}.`;
+    const tierCount = state.tiers.filter((t) => recapPicked.has(t.id) && t.items.length).length;
+    $('#recapNumberingSec').hidden = tierCount < 2;
+    const n = recapGamesIn(recapPicked);
+    const start = $('#recapStart');
+    start.disabled = n === 0;
+    start.textContent = n ? `Start ReCap (${n} ${n === 1 ? 'game' : 'games'})` : 'Pick a tier to start';
+    $('#recapOrderHint').textContent = recapPrefs.order === 'down'
+      ? 'Starts with the last game in the tier and ends with #1.'
+      : 'Starts with #1 and works down to the last game.';
+  }
+
+  function openRecapSetup(preTierId) {
+    hideZoom(); closeMenu(); closePopover();
+    const withGames = state.tiers.filter((t) => t.items.length);
+    if (!withGames.length) { toast('Rank some games first, then ReCap them.'); return; }
+    recapPicked = new Set([withGames.some((t) => t.id === preTierId) ? preTierId : withGames[0].id]);
+    const rows = $('#recapTiers');
+    rows.replaceChildren();
+    state.tiers.forEach((t) => {
+      const row = h('label', 'rc-tier-row');
+      const box = h('input', '', { type: 'checkbox' });
+      box.value = t.id;
+      box.disabled = !t.items.length;
+      const chip = h('span', 'rc-tier-chip');
+      chip.textContent = t.label;
+      chip.style.setProperty('--tier-color', t.color);
+      chip.style.setProperty('--tier-ink', inkFor(t.color));
+      const count = h('span', 'rc-tier-count');
+      count.textContent = t.items.length ? `${t.items.length} ${t.items.length === 1 ? 'game' : 'games'}` : 'No games';
+      row.append(box, chip, count);
+      rows.append(row);
+    });
+    syncRecapSetup();
+    if (!recapSetup.open) recapSetup.showModal();
+  }
+
+  (() => {
+    const box = $('#recapFx');
+    Object.entries(RC_EFFECTS).forEach(([id, fx]) => {
+      const label = h('label', 'rc-fxchip');
+      const input = h('input', '', { type: 'checkbox' });
+      input.value = id;
+      const t = h('span', 'rc-fx-name'); t.textContent = fx.name;
+      const n = h('span', 'rc-fx-note'); n.textContent = fx.note;
+      label.title = fx.note;
+      label.append(input, t, n);
+      box.append(label);
+    });
+    box.addEventListener('change', (e) => {
+      const input = e.target.closest('input');
+      if (!input) return;
+      const picked = Object.keys(RC_EFFECTS).filter((id) => [...box.querySelectorAll('input')].some((c) => c.value === id && c.checked));
+      if (!picked.length) { input.checked = true; toast('Keep at least one reveal style.'); return; }
+      recapPrefs.effects = picked;
+      syncRecapSetup();
+    });
+  })();
+
+  $('#recapTiers').addEventListener('change', (e) => {
+    const box = e.target.closest('input');
+    if (!box) return;
+    if (box.checked) recapPicked.add(box.value); else recapPicked.delete(box.value);
+    syncRecapSetup();
+  });
+  $('#recapAll').addEventListener('click', () => { recapPicked = new Set(state.tiers.filter((t) => t.items.length).map((t) => t.id)); syncRecapSetup(); });
+  $('#recapNone').addEventListener('click', () => { recapPicked = new Set(); syncRecapSetup(); });
+  recapSetup.addEventListener('click', (e) => {
+    if (e.target === recapSetup) { recapSetup.close(); return; }
+    const b = e.target.closest('.rc-seg button');
+    if (b) { recapPrefs[b.dataset.opt] = b.dataset.val; syncRecapSetup(); }
+  });
+  $('#recapSoundChk').addEventListener('change', (e) => { recapPrefs.sound = e.target.checked; });
+  $('#recapCloseChk').addEventListener('change', (e) => { recapPrefs.autoClose = e.target.checked; });
+  $('#recapSummaryChk').addEventListener('change', (e) => { recapPrefs.summary = e.target.checked; });
+  $('#recapTitlesChk').addEventListener('change', (e) => { recapPrefs.titles = e.target.checked; });
+  $('#recapCancel').addEventListener('click', () => recapSetup.close());
+  $('#recapStart').addEventListener('click', () => {
+    if (!recapPicked.size) return;
+    // Fullscreen has to be requested straight from the click.
+    let fsReq = Promise.resolve(false);
+    try { if (document.documentElement.requestFullscreen) fsReq = document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => true, () => false); } catch { /* not available */ }
+    const ids = new Set(recapPicked);
+    recapSetup.close();
+    saveSettings();
+    launchRecap(ids, fsReq);
+  });
+  $('#recapBtn').addEventListener('click', () => openRecapSetup());
+
+  /* --- the plan: which scenes, in which order --- */
+
+  function buildRecapPlan(ids) {
+    const tiers = state.tiers.filter((t) => ids.has(t.id) && t.items.length);
+    const down = recapPrefs.order === 'down';
+    const overall = tiers.length > 1 && recapPrefs.numbering === 'overall';
+    const entries = [];
+    tiers.forEach((t) => t.items.forEach((id, i) => entries.push({ id, tier: t, pos: i + 1, tierCount: t.items.length })));
+    entries.forEach((e, k) => { e.rank = overall ? k + 1 : e.pos; e.total = overall ? entries.length : e.tierCount; });
+    const stat = (e) => {
+      const p = e.total > 1 ? 1 - (e.rank - 1) / (e.total - 1) : 1;      // 1 at #1, 0 at the last game
+      return { ...e, p: Math.max(0.12, p), finale: e.rank === 1, grand: e.rank === 1 && e.tier === state.tiers[0] };
+    };
+    const segs = overall
+      ? [{ kind: 'all', tier: null, tiers, entries: entries.map(stat) }]
+      : tiers.map((t) => ({ kind: 'tier', tier: t, tiers: [t], entries: entries.filter((e) => e.tier === t).map(stat) }));
+    if (down && !overall) segs.reverse();
+    const scenes = [];
+    const pool = recapPrefs.effects.filter((id) => RC_EFFECTS[id]);
+    let prevFx = null;
+    const pickFx = () => {
+      if (!pool.length) return 'flip';
+      const opts = pool.length > 1 ? pool.filter((id) => id !== prevFx) : pool;
+      prevFx = opts[Math.floor(Math.random() * opts.length)];
+      return prevFx;
+    };
+    segs.forEach((seg) => {
+      const order = down ? [...seg.entries].reverse() : seg.entries;
+      scenes.push({ type: 'title', seg, down });
+      order.forEach((e) => scenes.push({ type: 'reveal', ...e, seg, fx: pickFx() }));
+      if (recapPrefs.summary) scenes.push({ type: 'grid', seg });      // the tier summary screen is optional
+    });
+    if (recapPrefs.autoClose && recapPrefs.summary) scenes.pop();      // the show ends right after the last game
+    return { scenes, segs, down, games: entries.length };
+  }
+
+  /* --- timing: our own clock so Pause freezes everything, timers included --- */
+
+  function rcLater(ms, fn) {
+    rc.clock.q.push({ at: rc.clock.t + ms, fn });
+  }
+
+  function rcTick(dt) {
+    rc.clock.t += dt;
+    for (;;) {
+      let k = -1;
+      for (let i = 0; i < rc.clock.q.length; i++) if (rc.clock.q[i].at <= rc.clock.t && (k < 0 || rc.clock.q[i].at < rc.clock.q[k].at)) k = i;
+      if (k < 0) break;
+      const [job] = rc.clock.q.splice(k, 1);
+      try { job.fn(); } catch (err) { console.error(err); }
+    }
+  }
+
+  function rcLoop(ts) {
+    if (!rc.open) return;
+    const dt = Math.min(100, ts - (rc.last || ts));
+    rc.last = ts;
+    if (!rc.paused && !window.__rcManual) rcTick(dt);
+    rc.raf = requestAnimationFrame(rcLoop);
+  }
+
+  // Every animation goes through here, so a scene that starts while paused stays frozen.
+  function rcAnim(el, frames, opts) {
+    const a = el.animate(frames, opts);
+    if (rc.paused) a.pause();
+    return a;
+  }
+
+  function rcSetPaused(on) {
+    rc.paused = on;
+    if (on) {
+      rc.pausedAnims = recapEl.getAnimations({ subtree: true }).filter((a) => a.playState === 'running');
+      rc.pausedAnims.forEach((a) => a.pause());
+      if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
+    } else {
+      rc.pausedAnims.forEach((a) => { if (a.playState === 'paused') a.play(); });
+      rc.pausedAnims = [];
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    if (on) { recapEl.classList.remove('is-idle'); clearTimeout(rc.idleTimer); } else rcShowControls();
+    rc.el.playBtn.innerHTML = on ? ICON.play : ICON.pause;
+    rc.el.playBtn.setAttribute('aria-label', on ? 'Play' : 'Pause');
+    rc.el.playBtn.title = on ? 'Play (Space)' : 'Pause (Space)';
+  }
+
+  /* --- sounds (synthesised; the same Web Audio helpers as the cinematic effect) --- */
+
+  function rcNewBus() {
+    const ctx = audio();
+    if (rc.bus) { try { rc.bus.gain.setTargetAtTime(0, rc.bus.ctx.currentTime, 0.04); } catch { /* ignore */ } }
+    if (!ctx) { rc.bus = null; return; }
+    const g = ctx.createGain();
+    g.connect(ctx.destination);
+    g.ctx = ctx;
+    rc.bus = g;
+  }
+
+  function rcDrumroll(sec, p) {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t0 = ctx.currentTime + 0.02;
+    let t = 0, gap = 0.34 - 0.08 * p;
+    while (t < sec - 0.06) {
+      const k = t / sec;
+      const vol = (0.10 + 0.36 * k) * (0.55 + 0.45 * p);
+      const osc = ctx.createOscillator(); osc.type = 'sine';
+      osc.frequency.setValueAtTime(115 + 50 * k, t0 + t); osc.frequency.exponentialRampToValueAtTime(52, t0 + t + 0.13);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t0 + t); g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.17);
+      osc.connect(g).connect(bus); osc.start(t0 + t); osc.stop(t0 + t + 0.2);
+      const n = ctx.createBufferSource(); n.buffer = noise(ctx);
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(vol * 0.35, t0 + t); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.06);
+      n.connect(hp).connect(ng).connect(bus); n.start(t0 + t); n.stop(t0 + t + 0.08);
+      gap = Math.max(0.05, gap * 0.9);
+      t += gap;
+    }
+  }
+
+  function rcChord(p, notes = [1, 1.26, 1.5, 2], root, seconds = 1.5, vol = 0.11, type = 'triangle') {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t = ctx.currentTime;
+    const base = root || 174.6 * Math.pow(2, p * 0.55);
+    notes.forEach((m) => {
+      const osc = ctx.createOscillator(); osc.type = type; osc.frequency.value = base * m;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+      osc.connect(g).connect(bus); osc.start(t); osc.stop(t + seconds + 0.05);
+    });
+  }
+
+  function rcFanfare() {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t0 = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = f;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      const g = ctx.createGain();
+      const at = t0 + i * 0.11;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.09, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + (i === 3 ? 1.8 : 0.5));
+      osc.connect(lp).connect(g).connect(bus); osc.start(at); osc.stop(at + 1.9);
+    });
+    const n = ctx.createBufferSource(); n.buffer = noise(ctx);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+    n.connect(hp).connect(ng).connect(bus); n.start(t0); n.stop(t0 + 1.6);
+  }
+
+  function rcZap() {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(2400, t); osc.frequency.exponentialRampToValueAtTime(140, t + 0.3);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    osc.connect(lp).connect(g).connect(bus); osc.start(t); osc.stop(t + 0.36);
+  }
+
+  // a rattling shaker: a chatter that starts fast and slows right down
+  function rcRattle(sec) {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noise(ctx); src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(1500, t); bp.frequency.exponentialRampToValueAtTime(700, t + sec);
+    const am = ctx.createGain(); am.gain.value = 0.5;
+    const lfo = ctx.createOscillator(); lfo.type = 'square';
+    lfo.frequency.setValueAtTime(34, t); lfo.frequency.exponentialRampToValueAtTime(4, t + sec);
+    const lg = ctx.createGain(); lg.gain.value = 0.5;
+    lfo.connect(lg).connect(am.gain);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.26, t + 0.12);
+    env.gain.exponentialRampToValueAtTime(0.09, t + sec * 0.75); env.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+    src.connect(bp).connect(am).connect(env).connect(bus);
+    src.start(t); lfo.start(t); src.stop(t + sec + 0.05); lfo.stop(t + sec + 0.05);
+  }
+
+  // a skater's spin: airy whirr that falls in pitch while the pulsing slows down
+  function rcSpinSound(sec) {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = noise(ctx); src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2;
+    bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(320, t + sec);
+    const am = ctx.createGain(); am.gain.value = 0.5;
+    const lfo = ctx.createOscillator(); lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(30, t); lfo.frequency.exponentialRampToValueAtTime(2.2, t + sec);
+    const lg = ctx.createGain(); lg.gain.value = 0.5;
+    lfo.connect(lg).connect(am.gain);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.3, t + 0.15);
+    env.gain.exponentialRampToValueAtTime(0.12, t + sec * 0.7); env.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+    src.connect(bp).connect(am).connect(env).connect(bus);
+    src.start(t); lfo.start(t); src.stop(t + sec + 0.05); lfo.stop(t + sec + 0.05);
+  }
+
+  // a paint balloon bursting: wet thump and a short splash
+  function rcSplat(vol) {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t = ctx.currentTime;
+    const n = ctx.createBufferSource(); n.buffer = noise(ctx);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.9;
+    lp.frequency.setValueAtTime(3200, t); lp.frequency.exponentialRampToValueAtTime(380, t + 0.22);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol * 0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    n.connect(lp).connect(g).connect(bus); n.start(t); n.stop(t + 0.28);
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.16);
+    const og = ctx.createGain(); og.gain.setValueAtTime(vol * 0.55, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(og).connect(bus); o.start(t); o.stop(t + 0.22);
+  }
+
+  function rcClick(vol) {
+    const ctx = audio(), bus = rc.bus;
+    if (!ctx || !bus) return;
+    const t = ctx.currentTime;
+    const n = ctx.createBufferSource(); n.buffer = noise(ctx);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3400; bp.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol * 0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    n.connect(bp).connect(g).connect(bus); n.start(t); n.stop(t + 0.06);
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(900 + Math.random() * 300, t);
+    const og = ctx.createGain(); og.gain.setValueAtTime(vol * 0.18, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(og).connect(bus); o.start(t); o.stop(t + 0.07);
+  }
+
+  /* --- backgrounds: a glow that crossfades from scene to scene --- */
+
+  function rcBg(color, ms = 600) {
+    const bgs = rc.el.bgs;
+    const layer = h('div', 'rc-bg');
+    layer.style.setProperty('--c', color);
+    const old = [...bgs.children];
+    bgs.append(layer);
+    rcAnim(layer, [{ opacity: 0 }, { opacity: 1 }], { duration: ms * rc.sp, easing: 'ease-out', fill: 'both' });
+    rcLater(ms * rc.sp + 40, () => old.forEach((o) => o.remove()));
+    return layer;
+  }
+
+  /* --- shared bits --- */
+
+  const rcAccent = (id) => accentFor(id, rc.imgs[id]);
+
+  function rcShake(el, amp, ms) {
+    const steps = 9, frames = [];
+    for (let i = 0; i <= steps; i++) {
+      const k = 1 - i / steps, s = i % 2 ? 1 : -1;
+      frames.push({ transform: i === steps ? 'translate(0,0)' : `translate(${(s * amp * k * rand(0.7, 1.1)).toFixed(1)}px, ${(rand(-0.5, 0.5) * amp * k).toFixed(1)}px)` });
+    }
+    rcAnim(el, frames, { duration: ms * rc.sp, easing: 'linear' });
+  }
+
+  function rcConfetti(host, count, colors) {
+    for (let i = 0; i < count; i++) {
+      const el = h('i', 'rc-conf');
+      const w = rand(6, 12);
+      el.style.cssText = `width:${w}px;height:${w * rand(1.2, 2.2)}px;background:${colors[i % colors.length]};margin-left:${rand(-8, 8)}vw`;
+      host.append(el);
+      const dx = rand(-48, 48), up = rand(18, 46), fall = rand(34, 70), rot = rand(-720, 720);
+      const a = rcAnim(el, [
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${dx * 0.55}vw, ${-up}vh) rotate(${rot * 0.5}deg)`, opacity: 1, offset: 0.34 },
+        { transform: `translate(${dx}vw, ${fall}vh) rotate(${rot}deg)`, opacity: 1, offset: 0.86 },
+        { transform: `translate(${dx * 1.05}vw, ${fall + 8}vh) rotate(${rot * 1.05}deg)`, opacity: 0 },
+      ], { duration: rand(2200, 3800) * rc.sp, easing: 'cubic-bezier(.2,.6,.4,1)', delay: rand(0, 180) * rc.sp, fill: 'backwards' });
+      a.onfinish = () => el.remove();
+    }
+  }
+
+  /* --- scene: title card --- */
+
+  function rcTitle(sc, box) {
+    const sp = rc.sp, rm = reducedMotion.matches;
+    const seg = sc.seg;
+    const single = seg.kind === 'tier';
+    const color = single ? seg.tier.color : '#e2b04a';
+    box.style.setProperty('--rc-tier', color);
+    box.style.setProperty('--rc-ink', inkFor(color));
+    rcBg(color, 700);
+    const wrap = h('div', 'rc-title');
+    const kicker = h('div', 'rc-title-kicker');
+    kicker.textContent = state.title.trim() || 'My tier list';
+    const tile = h('div', 'rc-title-tile');
+    const label = single ? seg.tier.label : 'ReCap';
+    tile.textContent = label;
+    tile.dataset.len = labelLen(label);
+    const n = seg.entries.length;
+    const sub = h('div', 'rc-title-sub');
+    sub.textContent = single ? `${n} ${n === 1 ? 'game' : 'games'}` : `${n} games across ${seg.tiers.length} tiers`;
+    const sub2 = h('div', 'rc-title-sub2');
+    const top = seg.entries.length;
+    sub2.textContent = sc.down ? (top > 1 ? `Counting down from ${top} to 1` : 'Here is the one') : (top > 1 ? `Counting up from 1 to ${top}` : 'Here is the one');
+    wrap.append(kicker, tile, sub, sub2);
+    if (!single) {
+      const chips = h('div', 'rc-title-chips');
+      seg.tiers.forEach((t) => {
+        const c = h('span', 'rc-chip'); c.textContent = t.label;
+        c.style.cssText = `background:${t.color};color:${inkFor(t.color)}`;
+        chips.append(c);
+      });
+      wrap.append(chips);
+    }
+    box.append(wrap);
+
+    const E = 'cubic-bezier(.16,.9,.25,1)';
+    rcAnim(kicker, [{ opacity: 0, transform: 'translateY(2vh)' }, { opacity: 1, transform: 'none' }], { duration: 600 * sp, delay: 150 * sp, easing: E, fill: 'both' });
+    if (rm) rcAnim(tile, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 * sp, fill: 'both' });
+    else rcAnim(tile, [
+      { opacity: 0, transform: 'scale(2.6) rotate(-9deg)', filter: 'blur(18px)' },
+      { opacity: 1, transform: 'scale(.94) rotate(1deg)', filter: 'none', offset: .72 },
+      { opacity: 1, transform: 'scale(1) rotate(0)', filter: 'none' },
+    ], { duration: 780 * sp, delay: 250 * sp, easing: E, fill: 'both' });
+    [sub, sub2].forEach((el, i) => rcAnim(el, [{ opacity: 0, transform: 'translateY(2vh)' }, { opacity: i ? .72 : 1, transform: 'none' }], { duration: 600 * sp, delay: (1000 + i * 260) * sp, easing: E, fill: 'both' }));
+    if (wrap.querySelector('.rc-title-chips')) rcAnim(wrap.querySelector('.rc-title-chips'), [{ opacity: 0 }, { opacity: 1 }], { duration: 500 * sp, delay: 1500 * sp, fill: 'both' });
+    rcLater(1000 * sp, () => {
+      if (!rm) fxImpact(tile.getBoundingClientRect(), 0.9, rc.el.fx);
+      if (!rm) rcShake(box, 5, 380);
+    });
+    rcLater(40, () => { const c = audio(); if (c) playWhoosh(0.8 * sp); });
+    if (recapPrefs.advance === 'manual') rcLater(2300 * sp, () => rcHint(sc));
+    else {
+      const out = 3300 * sp;
+      rcLater(out, () => rcAnim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 * sp, fill: 'both' }));
+      rcLater(out + 440 * sp, rcNext);
+    }
+  }
+
+  /* --- scene: one game ---
+     Every game is revealed with one of the enabled "styles". Each style builds the card, schedules its
+     own animation, and returns the time (ms after the scene starts) of its moment of impact. The common
+     part (numeral lights up, name appears, #1 finale, leaving) is in rcReveal. */
+
+  function rcSlot(ctx) {
+    const slot = h('div', 'rc-slot');
+    ctx.card.append(slot);
+    if (!ctx.rm) rcAnim(slot, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], { duration: ctx.S(520), delay: ctx.S(ctx.tIn), easing: ctx.E, fill: 'both' });
+    return slot;
+  }
+
+  function rcSlotOut(ctx, slot, at) {
+    rcLater(ctx.S(at), () => rcAnim(slot, [{ opacity: 1 }, { opacity: 0 }], { duration: ctx.S(240), fill: 'forwards' }));
+  }
+
+  function rcPlainFront(ctx) {
+    const front = h('div', 'rc-face rc-front is-plain');
+    front.append(h('img', '', { src: ctx.item.src, alt: ctx.item.name, draggable: 'false' }));
+    front.style.opacity = '0';
+    ctx.card.append(front);
+    return front;
+  }
+
+  function rcSimpleReveal(ctx) {
+    const slot = rcSlot(ctx), front = rcPlainFront(ctx);
+    const t = ctx.tTease + 500;
+    rcLater(ctx.S(ctx.tTease), () => rcDrumroll(ctx.S(500) / 1000, ctx.p));
+    rcSlotOut(ctx, slot, t);
+    rcLater(ctx.S(t), () => rcAnim(front, [{ opacity: 0 }, { opacity: 1 }], { duration: ctx.S(400), fill: 'both' }));
+    return t + 400;
+  }
+
+  let rcUid = 0;
+  const rcShadowFrames = (offs) => offs.map(([offset, opacity, sx]) => ({ offset, opacity, transform: `scaleX(${sx})` }));
+
+  const RC_REVEAL = {
+    // A mystery card flies in, hovers through a drumroll, then turns over.
+    flip(ctx) {
+      const { S, p, card, hov, main, sc, rm, accent, E } = ctx;
+      const flip = h('div', 'rc-flip');
+      const back = h('div', 'rc-face rc-back');
+      back.style.setProperty('--rc-pulse', `${(1.3 - 0.75 * p).toFixed(2)}s`);
+      const inner = h('div', 'rc-back-inner');
+      inner.innerHTML = `${BACK_MARK}<span>TOP SHELF</span>`;
+      back.append(inner);
+      const front = h('div', 'rc-face rc-front');
+      front.append(h('img', '', { src: ctx.item.src, alt: ctx.item.name, draggable: 'false' }));
+      flip.append(back, front);
+      card.append(flip);
+      const tFlip = ctx.tTease + ctx.teaser, flipDur = 840;
+      if (rm) rcAnim(card, [{ opacity: 0 }, { opacity: 1 }], { duration: S(400), delay: S(ctx.tIn), fill: 'both' });
+      else rcAnim(card, [
+        { opacity: 0, transform: 'translateY(-46vh) scale(.2) rotate(-16deg)', filter: 'blur(10px)' },
+        { opacity: 1, transform: 'translateY(1vh) scale(1.04) rotate(1deg)', filter: 'none', offset: .8 },
+        { opacity: 1, transform: 'none', filter: 'none' },
+      ], { duration: S(760), delay: S(ctx.tIn), easing: E, fill: 'both' });
+      rcLater(S(ctx.tTease), () => { if (!rm) hov.classList.add('is-teasing'); rcDrumroll(S(ctx.teaser) / 1000, p); });
+      if (!rm && p > 0.4) rcLater(S(tFlip - 520), () => rcShake(main, 2 + 5 * p, 520));
+      rcLater(S(tFlip), () => {
+        hov.classList.remove('is-teasing');
+        playWhoosh(0.55 * ctx.sp);
+        if (rm) {
+          back.style.opacity = '0'; front.style.transform = 'none';
+          rcAnim(front, [{ opacity: 0 }, { opacity: 1 }], { duration: S(400), fill: 'both' });
+        } else {
+          rcAnim(flip, [
+            { transform: 'rotateY(0deg) scale(1)' },
+            { transform: 'rotateY(96deg) scale(1.17)', offset: .46 },
+            { transform: 'rotateY(180deg) scale(1)' },
+          ], { duration: S(flipDur), easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+        }
+        rcBg(accent, 900);
+      });
+      return tFlip + flipDur;
+    },
+
+    // The cover drops from the top and bounces like jelly: long stretch in the air, a big squash on every landing.
+    elastic(ctx) {
+      if (ctx.rm) return rcSimpleReveal(ctx);
+      const { S, p, card, sc } = ctx;
+      const slot = rcSlot(ctx), front = rcPlainFront(ctx);
+      const shadow = h('div', 'rc-shadow');
+      card.append(shadow);
+      front.style.transformOrigin = '50% 100%';
+      const teaser = 350 + 800 * p + (sc.finale ? 400 : 0), tDrop = ctx.tTease + teaser, dur = 2300;
+      const fall = 'cubic-bezier(.5,0,.9,.6)', rise = 'cubic-bezier(.2,.7,.4,1)';
+      rcLater(S(ctx.tTease), () => rcDrumroll(S(teaser) / 1000, p));
+      rcSlotOut(ctx, slot, tDrop);
+      rcLater(S(tDrop), () => {
+        playWhoosh(0.5 * ctx.sp);
+        rcAnim(front, [
+          { offset: 0, opacity: 1, transform: 'translateY(-84vh) scale(.72,1.7)', easing: fall },
+          { offset: .24, opacity: 1, transform: 'translateY(0) scale(.88,1.28)', easing: rise },
+          { offset: .285, opacity: 1, transform: 'translateY(0) scale(1.7,.45)', easing: rise },
+          { offset: .43, opacity: 1, transform: 'translateY(-24vh) scale(.76,1.5)', easing: fall },
+          { offset: .535, opacity: 1, transform: 'translateY(0) scale(.9,1.2)', easing: rise },
+          { offset: .58, opacity: 1, transform: 'translateY(0) scale(1.42,.62)', easing: rise },
+          { offset: .69, opacity: 1, transform: 'translateY(-10vh) scale(.88,1.26)', easing: fall },
+          { offset: .765, opacity: 1, transform: 'translateY(0) scale(.95,1.1)', easing: rise },
+          { offset: .8, opacity: 1, transform: 'translateY(0) scale(1.22,.8)', easing: rise },
+          { offset: .88, opacity: 1, transform: 'translateY(-3.5vh) scale(.95,1.1)', easing: fall },
+          { offset: .93, opacity: 1, transform: 'translateY(0) scale(1.09,.91)', easing: 'ease-out' },
+          { offset: .965, opacity: 1, transform: 'translateY(0) scale(.97,1.04)', easing: 'ease-in-out' },
+          { offset: 1, opacity: 1, transform: 'none' },
+        ], { duration: S(dur), fill: 'both' });
+        rcAnim(shadow, rcShadowFrames([[0, 0, .3], [.24, .9, 1.1], [.285, .9, 1.4], [.43, .3, .55], [.535, .85, 1.05], [.58, .9, 1.25], [.69, .5, .75], [.765, .8, 1.05], [.8, .85, 1.12], [.88, .65, .9], [.93, .85, 1.05], [1, .8, 1]]), { duration: S(dur), fill: 'both' });
+      });
+      rcLater(S(tDrop + dur * 0.26), () => { fxImpact(card.getBoundingClientRect(), 0.6, rc.el.fx); rcShake(ctx.box, 6, 380); });
+      rcLater(S(tDrop + dur * 0.575), () => { rcShake(ctx.box, 3, 260); });
+      return tDrop + dur * 0.58;
+    },
+
+    // A streak from the right, like a speedster: blur, speed lines and a long trail, then a hard stop.
+    lightspeed(ctx) {
+      if (ctx.rm) return rcSimpleReveal(ctx);
+      const { S, p, card, sc, accent } = ctx;
+      const slot = rcSlot(ctx), trail = h('div', 'rc-trail'), front = rcPlainFront(ctx);
+      card.insertBefore(trail, front);
+      trail.style.opacity = '0';
+      const teaser = 300 + 700 * p + (sc.finale ? 350 : 0), tGo = ctx.tTease + teaser, dur = 780;
+      rcLater(S(ctx.tTease), () => rcDrumroll(S(teaser) / 1000, p));
+      rcSlotOut(ctx, slot, tGo);
+      rcLater(S(tGo), () => {
+        playWhoosh(0.45 * ctx.sp); rcZap();
+        rc.el.flash.style.setProperty('--rc-accent', '#fff7c2');
+        rcAnim(rc.el.flash, [{ opacity: 0 }, { opacity: 0.5, offset: .1 }, { opacity: 0 }], { duration: S(420), easing: 'ease-out' });
+        const ease = 'cubic-bezier(.05,.7,.15,1)';
+        rcAnim(front, [
+          { offset: 0, opacity: 1, transform: 'translateX(105vw) skewX(-40deg) scaleX(2.1)', filter: 'blur(10px) brightness(2.6)', easing: ease },
+          { offset: .55, opacity: 1, transform: 'translateX(-5vw) skewX(14deg) scaleX(1.08)', filter: 'blur(2px) brightness(1.5)', easing: 'ease-in-out' },
+          { offset: .78, opacity: 1, transform: 'translateX(1.5vw) skewX(-5deg) scaleX(.99)', filter: 'blur(0px) brightness(1)', easing: 'ease-out' },
+          { offset: 1, opacity: 1, transform: 'none', filter: 'blur(0px) brightness(1)' },
+        ], { duration: S(dur), fill: 'both' });
+        rcAnim(trail, [
+          { offset: 0, opacity: 1, transform: 'translateX(105vw) scaleX(1)', easing: ease },
+          { offset: .55, opacity: 1, transform: 'translateX(-5vw) scaleX(1)', easing: 'ease-out' },
+          { offset: .85, opacity: 0, transform: 'translateX(0) scaleX(.1)' },
+          { offset: 1, opacity: 0, transform: 'translateX(0) scaleX(.1)' },
+        ], { duration: S(dur), fill: 'both' });
+        for (let i = 0; i < 16; i++) {
+          const s = h('i', 'rc-streak');
+          const w = rand(26, 62);
+          s.style.cssText = `top:${rand(12, 88)}vh;height:${rand(2, 5)}px;width:${w}vw;left:100vw`;
+          rc.el.fx.append(s);
+          const a = rcAnim(s, [{ opacity: 0.95, transform: 'translateX(0)' }, { opacity: 0.7, transform: `translateX(${-(100 + w + 20)}vw)` }], { duration: S(rand(300, 520)), delay: S(rand(0, 220)), easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'backwards' });
+          a.onfinish = () => s.remove();
+        }
+      });
+      rcLater(S(tGo + dur * 0.56), () => { rcShake(ctx.box, 4, 300); });
+      return tGo + dur * 0.56;
+    },
+
+    // The cover is built from little bricks, from the ground up.
+    builder(ctx) {
+      if (ctx.rm) return rcSimpleReveal(ctx);
+      const { S, p, card, sc, item } = ctx;
+      const slot = rcSlot(ctx);
+      const ground = h('div', 'rc-ground');
+      card.append(ground);
+      const cols = 6, rows = clamp(Math.round(cols / item.ar), 4, 9);
+      const wrap = h('div', 'rc-bricks');
+      wrap.style.cssText = `grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)`;
+      card.append(wrap);
+      const D = 1400 + 1500 * p + (sc.finale ? 600 : 0), t0 = ctx.tTease - 100, rowGap = D / rows;
+      rcAnim(ground, [{ opacity: 0, transform: 'scaleX(.4)' }, { opacity: 1, transform: 'scaleX(1)' }], { duration: S(500), delay: S(ctx.tIn), easing: ctx.E, fill: 'both' });
+      rcSlotOut(ctx, slot, t0 + 150);
+      for (let r = 0; r < rows; r++) {
+        const fromBottom = rows - 1 - r;
+        for (let c = 0; c < cols; c++) {
+          const b = h('i', 'rc-brick');
+          b.style.backgroundImage = `url("${item.src}")`;
+          b.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
+          b.style.backgroundPosition = `${(c / (cols - 1)) * 100}% ${(r / (rows - 1)) * 100}%`;
+          wrap.append(b);
+          rcAnim(b, [
+            { opacity: 0, transform: `translateY(-${rand(18, 34).toFixed(1)}vh) rotate(${rand(-30, 30).toFixed(1)}deg) scale(.6)` },
+            { opacity: 1, transform: 'translateY(.5vh) scale(1.07,.93)', offset: .72 },
+            { opacity: 1, transform: 'none' },
+          ], { duration: S(430), delay: S(t0 + fromBottom * rowGap + rand(0, rowGap * 0.8)), easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'both' });
+        }
+        rcLater(S(t0 + fromBottom * rowGap + 220), () => rcClick(0.45 + 0.4 * p));
+        rcLater(S(t0 + fromBottom * rowGap + 220 + rand(40, rowGap * 0.6)), () => rcClick(0.3));
+      }
+      const end = t0 + D + 480;
+      const front = rcPlainFront(ctx);
+      rcLater(S(end), () => {
+        wrap.classList.add('is-done');
+        rcAnim(front, [{ opacity: 0 }, { opacity: 1 }], { duration: S(340), fill: 'both' });
+        rcAnim(ground, [{ opacity: 1 }, { opacity: 0 }], { duration: S(500), fill: 'forwards' });
+        rcClick(0.8);
+      });
+      ctx.soft = true;
+      return end + 120;
+    },
+
+    // A figure-skater spin: the blurred cover whirls like a spinning top, starts very fast, slows
+    // down, and only comes into focus as it stops.
+    spinner(ctx) {
+      if (ctx.rm) return rcSimpleReveal(ctx);
+      const { S, p, card, sc } = ctx;
+      const slot = rcSlot(ctx), front = rcPlainFront(ctx);
+      const ice = h('div', 'rc-ice');
+      card.insertBefore(ice, front);
+      const teaser = 350 + 750 * p + (sc.finale ? 400 : 0), tSpin = ctx.tTease + teaser;
+      const dur = 3000 + (sc.finale ? 600 : 0), turns = 9 + (sc.finale ? 3 : 0);
+      rcLater(S(ctx.tTease), () => rcDrumroll(S(teaser) / 1000, p));
+      rcSlotOut(ctx, slot, tSpin);
+      rcLater(S(tSpin), () => {
+        rcSpinSound(S(dur) / 1000);
+        rcAnim(front, [
+          { opacity: 1, transform: 'perspective(1400px) rotateY(0deg)' },
+          { opacity: 1, transform: `perspective(1400px) rotateY(${turns * 360}deg)` },
+        ], { duration: S(dur), easing: 'cubic-bezier(.06,.72,.22,1)', fill: 'both' });
+        rcAnim(front, [
+          { filter: 'blur(34px) saturate(1.3) brightness(1.2)' },
+          { filter: 'blur(24px) saturate(1.25) brightness(1.15)', offset: .4 },
+          { filter: 'blur(10px) saturate(1.1) brightness(1.05)', offset: .75 },
+          { filter: 'blur(2px) saturate(1) brightness(1)', offset: .93 },
+          { filter: 'blur(0px) saturate(1) brightness(1)' },
+        ], { duration: S(dur), easing: 'linear', fill: 'both' });
+        rcAnim(front, [
+          { scale: '.62', offset: 0, easing: 'cubic-bezier(.2,.8,.3,1)' },
+          { scale: '1', offset: .12 },
+          { scale: '1', offset: .9, easing: 'ease-out' },
+          { scale: '1.06', offset: .96, easing: 'ease-in-out' },
+          { scale: '1', offset: 1 },
+        ], { duration: S(dur), fill: 'both' });
+        rcAnim(ice, [
+          { opacity: 0, transform: 'scaleX(.4)', offset: 0 },
+          { opacity: 1, transform: 'scaleX(1.12)', offset: .1 },
+          { opacity: .8, transform: 'scaleX(.95)', offset: .7 },
+          { opacity: 0, transform: 'scaleX(.6)', offset: 1 },
+        ], { duration: S(dur), fill: 'both' });
+        const n = 26 + Math.round(10 * p);
+        for (let i = 0; i < n; i++) {
+          const f = h('i', 'rc-flake');
+          const side = i % 2 ? 1 : -1, k = Math.random() ** 2;
+          f.style.marginLeft = `${rand(-18, 18)}vmin`;
+          card.append(f);
+          const a = rcAnim(f, [
+            { opacity: 0.95, transform: 'translate(0,0) scale(1)' },
+            { opacity: 0, transform: `translate(${(side * rand(14, 38)).toFixed(1)}vmin, ${rand(-16, 2).toFixed(1)}vmin) scale(.3)` },
+          ], { duration: S(rand(520, 980)), delay: S(k * dur * 0.7), easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'backwards' });
+          a.onfinish = () => f.remove();
+        }
+      });
+      ctx.minPower = 0.7;
+      return tSpin + dur - 100;
+    },
+
+    // Paint balloons burst on a blank wall; the cover shows through wherever paint lands, and paint drips off its corners.
+    splatter(ctx) {
+      if (ctx.rm) return rcSimpleReveal(ctx);
+      const { S, p, card, sc, item } = ctx;
+      const slot = rcSlot(ctx);
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a || {}) e.setAttribute(k, a[k]); return e; };
+      const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+      const ar = item.ar, W = 100 * ar, uid = 'rcm' + (++rcUid);
+      const pal = shuffle(['#ff3d81', '#27d3ff', '#ffd400', '#7cff4f', '#a35bff', '#ff7a1a', '#14f1b2', '#ff4b3a']);
+
+      // an irregular blob with a few long spikes, as a smooth closed path
+      const blob = (cx, cy, r) => {
+        const N = 28, spikes = Array.from({ length: 6 + Math.floor(rand(0, 3)) }, () => rand(0, Math.PI * 2));
+        const pts = [];
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * Math.PI * 2;
+          let rr = r * 0.78 * rand(0.9, 1.1);
+          for (const sa of spikes) { let d = Math.abs(a - sa); d = Math.min(d, Math.PI * 2 - d); rr += r * 0.85 * Math.exp(-((d / 0.11) ** 2)); }
+          pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
+        }
+        const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        let d = 'M' + mid(pts[N - 1], pts[0]).map(v => v.toFixed(2)).join(',');
+        for (let i = 0; i < N; i++) { const m = mid(pts[i], pts[(i + 1) % N]); d += `Q${pts[i][0].toFixed(2)},${pts[i][1].toFixed(2)} ${m[0].toFixed(2)},${m[1].toFixed(2)}`; }
+        return d + 'Z';
+      };
+
+      // the wall (the card) is the clip; everything lives in one SVG
+      const front = h('div', 'rc-face rc-splat');
+      const svg = el('svg', { viewBox: `0 0 ${W.toFixed(2)} 100`, preserveAspectRatio: 'xMidYMid slice' });
+      const defs = el('defs'), mask = el('mask', { id: uid, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W.toFixed(2), height: 100 });
+      const wash = el('rect', { x: 0, y: 0, width: W.toFixed(2), height: 100, fill: '#fff', opacity: 0 });
+      defs.append(mask);
+      const paint = el('g', { class: 'rc-paint' });
+      const img = el('image', { href: item.src, x: 0, y: 0, width: W.toFixed(2), height: 100, preserveAspectRatio: 'xMidYMid slice', mask: `url(#${uid})` });
+      svg.append(defs, paint, img);
+      front.append(svg);
+      card.append(front);
+
+      // where the balloons land: one jittered splat per grid cell, random order
+      const cols = Math.max(2, Math.round(Math.sqrt((8 + (sc.finale ? 2 : 0)) * ar))), rows = Math.max(2, Math.ceil((8 + (sc.finale ? 2 : 0)) / cols));
+      const cw = W / cols, ch = 100 / rows, r = Math.hypot(cw, ch) / 2 * 1.55;
+      const cells = [];
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) cells.push([(i + 0.5) * cw + rand(-0.18, 0.18) * cw, (j + 0.5) * ch + rand(-0.18, 0.18) * ch]);
+      shuffle(cells);
+      const count = cells.length;
+      const teaser = 300 + 600 * p + (sc.finale ? 300 : 0), t0 = ctx.tTease + teaser;
+      const D = 1700 + 1400 * p + (sc.finale ? 600 : 0), gap = D / count, flight = 480, revealMs = 1500;
+      rcLater(S(ctx.tTease), () => rcDrumroll(S(teaser) / 1000, p));
+      rcSlotOut(ctx, slot, t0 + flight * 0.5);
+
+      let tLast = t0;
+      cells.forEach(([cx, cy], i) => {
+        const c = pal[i % pal.length], th = t0 + flight + i * gap + rand(0, gap * 0.35);
+        tLast = Math.max(tLast, th);
+        const d = blob(cx, cy, r);
+        const org = `transform-box:view-box;transform-origin:${cx.toFixed(2)}px ${cy.toFixed(2)}px`;
+        // paint
+        const g = el('g', { style: org });
+        g.append(el('path', { d, fill: c }));
+        for (let k = 0; k < 5; k++) { const a = rand(0, Math.PI * 2), dist = r * rand(1.15, 1.6); g.append(el('circle', { cx: (cx + Math.cos(a) * dist).toFixed(2), cy: (cy + Math.sin(a) * dist).toFixed(2), r: (r * rand(0.05, 0.12)).toFixed(2), fill: c })); }
+        paint.append(g);
+        rcAnim(g, [{ transform: 'scale(0)' }, { transform: 'scale(1.12)', offset: .55 }, { transform: 'scale(1)' }], { duration: S(420), delay: S(th), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' });
+        // the cover shows through, slowly, slightly inside the paint so a coloured rim is left
+        const m = el('path', { d, fill: '#fff', style: org });
+        mask.append(m);
+        rcAnim(m, [{ transform: 'scale(0)' }, { transform: 'scale(.93)' }], { duration: S(revealMs), delay: S(th + 120), easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+        // the balloon
+        const b = h('div', 'rc-balloon');
+        b.style.cssText = `left:${(cx / W * 100).toFixed(1)}%;top:${cy.toFixed(1)}%;--c:${c}`;
+        card.append(b);
+        const side = Math.random() < 0.5 ? -1 : 1, sx = side * rand(46, 72), sy = rand(8, 38), rot = side * rand(25, 70);
+        rcAnim(b, [
+          { offset: 0, opacity: 0, transform: `translate(${sx}vw,${sy}vh) rotate(${-rot}deg) scale(.8)`, easing: 'ease-out' },
+          { offset: .03, opacity: 1, transform: `translate(${sx}vw,${sy}vh) rotate(${-rot}deg) scale(.8)`, easing: 'ease-out' },
+          { offset: .5, opacity: 1, transform: `translate(${(sx * .45).toFixed(1)}vw,${(Math.min(sy, 0) * .45 - 18).toFixed(1)}vh) rotate(${(rot * .2).toFixed(0)}deg) scale(1)`, easing: 'ease-in' },
+          { offset: .93, opacity: 1, transform: 'translate(0,0) rotate(0deg) scale(1)' },
+          { offset: 1, opacity: 0, transform: 'translate(0,0) rotate(0deg) scale(1.9)' },
+        ], { duration: S(flight), delay: S(th - flight), fill: 'both' });
+        if (i % 2 === 0) rcLater(S(th - flight), () => playWhoosh(0.22 * ctx.sp));
+        rcLater(S(th), () => rcSplat(0.55 + 0.35 * p));
+      });
+
+      // the paint fades, the last gaps close, and the cover is clean
+      const tEnd = tLast + 120 + revealMs;
+      rcAnim(wash, [{ opacity: 0 }, { opacity: 1 }], { duration: S(520), delay: S(tEnd - 620), fill: 'both' });
+      mask.append(wash);
+      rcAnim(paint, [{ opacity: 1 }, { opacity: 0 }], { duration: S(900), delay: S(tEnd - 900), fill: 'both' });
+      rcLater(S(tEnd - 200), () => front.classList.add('is-done'));
+
+      // paint runs off the corners and the bottom edge of the cover
+      const tDrip = t0 + flight + D * 0.45;
+      const drip = (css, to, delay, dur, c) => {
+        const e = h('i', 'rc-drip');
+        e.style.cssText = css + `;--c:${c}`;
+        card.append(e);
+        rcAnim(e, [{ height: '0%', opacity: 0 }, { height: '0%', opacity: 1, offset: .01 }, { height: to }], { duration: S(dur), delay: S(delay), easing: 'cubic-bezier(.35,.05,.45,1)', fill: 'both' });
+      };
+      [3, 8, 14, 21, 38, 55, 66, 79, 87, 93, 97].forEach((x, i) => drip(`left:${x}%;top:calc(100% - .4vmin);width:${rand(0.9, 1.5).toFixed(2)}vmin`, `${rand(9, 26).toFixed(0)}%`, tDrip + rand(0, 1100), rand(2600, 4200), pal[i % pal.length]));
+      drip('left:-.9vmin;top:3%;width:1vmin', `${rand(34, 56).toFixed(0)}%`, tDrip + 300, 4200, pal[1]);
+      drip('right:-.9vmin;top:3%;width:1vmin', `${rand(34, 56).toFixed(0)}%`, tDrip + 600, 4600, pal[2]);
+      ctx.soft = true;
+      return tEnd - 250;
+    },
+
+    // A paint-shaker: the blurred cover is rattled violently, fastest at the start and slowing right down,
+    // and it comes into focus as it calms.
+    shaker(ctx) {
+      if (ctx.rm) return rcSimpleReveal(ctx);
+      const { S, p, sc } = ctx;
+      const slot = rcSlot(ctx), front = rcPlainFront(ctx);
+      const teaser = 350 + 750 * p + (sc.finale ? 400 : 0), tShake = ctx.tTease + teaser;
+      const dur = 3200 + (sc.finale ? 500 : 0), N = 72, amp = 9 + 3 * p;
+      const frames = [{ offset: 0, opacity: 1, transform: 'translate(0,0) rotate(0deg)' }];
+      for (let k = 1; k < N; k++) {
+        const u = k / N, a = amp * Math.pow(1 - u, 1.25);
+        const sx = k % 2 ? 1 : -1;
+        frames.push({
+          offset: Math.pow(u, 1.3), opacity: 1,
+          transform: `translate(${(sx * a * rand(0.55, 1)).toFixed(2)}vmin, ${(rand(-0.4, 0.4) * a).toFixed(2)}vmin) rotate(${(sx * a * rand(0.12, 0.3)).toFixed(2)}deg)`,
+        });
+      }
+      frames.push({ offset: 1, opacity: 1, transform: 'translate(0,0) rotate(0deg)' });
+      rcLater(S(ctx.tTease), () => rcDrumroll(S(teaser) / 1000, p));
+      rcSlotOut(ctx, slot, tShake);
+      rcLater(S(tShake), () => {
+        rcRattle(S(dur) / 1000);
+        rcAnim(front, frames, { duration: S(dur), easing: 'linear', fill: 'both' });
+        rcAnim(front, [
+          { filter: 'blur(34px) saturate(1.3) brightness(1.15)' },
+          { filter: 'blur(26px) saturate(1.25) brightness(1.1)', offset: .35 },
+          { filter: 'blur(14px) saturate(1.1) brightness(1.04)', offset: .7 },
+          { filter: 'blur(4px) saturate(1) brightness(1)', offset: .92 },
+          { filter: 'blur(0px) saturate(1) brightness(1)' },
+        ], { duration: S(dur), easing: 'linear', fill: 'both' });
+      });
+      return tShake + dur - 60;
+    },
+
+    // The cover crashes down from right in front of the camera.
+    slam(ctx) {
+      if (ctx.rm) return rcSimpleReveal(ctx);
+      const { S, p, sc } = ctx;
+      const slot = rcSlot(ctx), front = rcPlainFront(ctx);
+      const teaser = 500 + 900 * p + (sc.finale ? 450 : 0), tSlam = ctx.tTease + teaser, dur = 600;
+      rcLater(S(ctx.tTease), () => rcDrumroll(S(teaser) / 1000, p));
+      rcSlotOut(ctx, slot, tSlam);
+      rcLater(S(tSlam), () => {
+        playWhoosh(0.5 * ctx.sp);
+        rcAnim(front, [
+          { offset: 0, opacity: 0, transform: 'scale(3.6) translateY(-8vh)', filter: 'blur(16px)', easing: 'cubic-bezier(.7,0,.95,.5)' },
+          { offset: .72, opacity: 1, transform: 'scale(1)', filter: 'blur(0px)', easing: 'ease-out' },
+          { offset: .84, opacity: 1, transform: 'scale(.93,.9)', filter: 'blur(0px)', easing: 'ease-out' },
+          { offset: 1, opacity: 1, transform: 'none', filter: 'blur(0px)' },
+        ], { duration: S(dur), fill: 'both' });
+      });
+      ctx.minPower = 1;
+      return tSlam + dur * 0.72;
+    },
+  };
+
+  function rcReveal(sc, box) {
+    const sp = rc.sp, rm = reducedMotion.matches;
+    const item = state.items[sc.id], tier = sc.tier, p = sc.p;
+    const accent = rcAccent(sc.id);
+    box.style.setProperty('--ar', item.ar);
+    box.style.setProperty('--rc-tier', tier.color);
+    box.style.setProperty('--rc-ink', inkFor(tier.color));
+    box.style.setProperty('--rc-accent', accent);
+    rc.el.fx.style.setProperty('--rc-accent', accent);
+    rc.el.fx.style.setProperty('--accent', accent);
+    rc.el.flash.style.setProperty('--rc-accent', sc.finale ? '#ffd76a' : accent);
+    rcBg(tier.color, 700);
+
+    const digits = String(sc.rank).length;
+    const numwrap = h('div', 'rc-numwrap');
+    const num = h('div', 'rc-num', { 'data-digits': String(Math.min(3, digits)) });
+    num.textContent = sc.rank;
+    numwrap.append(num);
+
+    const rays = h('div', 'rc-rays');
+    const main = h('div', 'rc-main');
+    const hov = h('div', 'rc-hov');
+    const card = h('div', 'rc-card');
+    hov.append(card);
+
+    const info = h('div', 'rc-info');
+    const name = h('div', 'rc-name');
+    name.textContent = item.name;
+    if (item.name.length > 30) name.classList.add('is-long');
+    if (!recapPrefs.titles) name.hidden = true;      // game names are optional (off by default)
+    info.append(name);
+    let meta = null;
+    if (sc.finale) {
+      meta = h('div', 'rc-meta');
+      const crown = h('span', 'rc-crown');
+      crown.innerHTML = `${CROWN}<span>Number one</span>`;
+      meta.append(crown);
+      info.append(meta);
+    }
+    main.append(hov, info);
+    const flash = rc.el.flash;
+    box.append(rays, numwrap, main);
+
+    const S = (ms) => ms * sp;
+    const E = 'cubic-bezier(.16,.9,.25,1)';
+    const ctx = {
+      sc, p, rm, sp, S, E, box, main, hov, card, item, tier, accent,
+      tIn: 150, tTease: 850, teaser: 450 + 1250 * p + (sc.finale ? 450 : 0),
+      soft: false, minPower: 0,
+    };
+
+    // the numeral arrives
+    if (rm) rcAnim(num, [{ opacity: 0 }, { opacity: 1 }], { duration: S(400), fill: 'both' });
+    else rcAnim(num, [{ opacity: 0, transform: 'scale(1.9)', filter: 'blur(14px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }], { duration: S(560), easing: E, fill: 'both' });
+    rcLater(S(ctx.tIn), () => playWhoosh(0.75 * sp));
+
+    // the chosen style reveals the game
+    const tHit = (RC_REVEAL[sc.fx] || RC_REVEAL.flip)(ctx);
+    const tOut = tHit + 1500 + 1100 * p + (sc.finale ? 1100 : 0), outDur = 480;
+
+    // impact
+    rcLater(S(tHit), () => {
+      num.classList.add('is-lit');
+      const r = card.getBoundingClientRect();
+      const power = Math.max(ctx.minPower, (0.4 + 0.6 * p) * (ctx.soft ? 0.55 : 1));
+      if (!rm) {
+        fxImpact(r, power, rc.el.fx);
+        rcAnim(flash, [{ opacity: 0 }, { opacity: (0.3 + 0.45 * p + (sc.finale ? .25 : 0)) * (ctx.soft ? .6 : 1), offset: .12 }, { opacity: 0 }], { duration: S(560 + 300 * p), easing: 'ease-out' });
+        if (!ctx.soft) rcShake(box, 3 + 11 * p + (ctx.minPower ? 4 : 0), 420);
+        rcAnim(main, [{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.035 * (0.5 + p)})`, offset: .25 }, { transform: 'scale(1)' }], { duration: S(620), easing: 'ease-out' });
+        rcAnim(num, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: .3 }, { transform: 'scale(1)' }], { duration: S(520), easing: 'ease-out' });
+      } else playThud(power);
+      rcChord(p);
+      rcAnim(name, [{ opacity: 0, transform: 'translateY(3.4vh)', letterSpacing: '.22em' }, { opacity: 1, transform: 'none', letterSpacing: '-.012em' }], { duration: S(700), delay: S(160), easing: E, fill: 'both' });
+      if (meta) rcAnim(meta, [{ opacity: 0, transform: 'translateY(2vh)' }, { opacity: 1, transform: 'none' }], { duration: S(560), delay: S(480), easing: E, fill: 'both' });
+      if (sc.finale) {
+        rcFanfare();
+        rays.classList.add('is-on');
+        if (!rm) rcConfetti(rc.el.fx, sc.grand ? 120 : 70, ['#ffd76a', '#ffffff', tier.color, accent]);
+      }
+    });
+    rcAnim(name, [{ opacity: 0 }, { opacity: 0 }], { duration: S(tHit), fill: 'both' });
+    if (meta) rcAnim(meta, [{ opacity: 0 }, { opacity: 0 }], { duration: S(tHit), fill: 'both' });
+
+    // out (or, in click mode, wait for the viewer)
+    const isLast = rc.i >= rc.plan.scenes.length - 1;
+    if (recapPrefs.advance === 'manual' || (isLast && !recapPrefs.autoClose)) { rcLater(S(tHit + 1300), () => rcHint(sc)); return; }
+    rcLater(S(tOut), () => {
+      const els = rays.classList.contains('is-on') ? [main, numwrap, rays] : [main, numwrap];
+      els.forEach((el) => rcAnim(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: rm ? 'none' : (el === main ? 'translateY(-3vh) scale(.94)' : 'translateX(-4vw)') }], { duration: S(outDur), easing: 'ease-in', fill: 'both' }));
+    });
+    rcLater(S(tOut + outDur), rcNext);
+  }
+
+  /* --- scene: closing grid for a tier --- */
+
+  function rcGrid(sc, box, last) {
+    const sp = rc.sp, rm = reducedMotion.matches;
+    const seg = sc.seg;
+    const single = seg.kind === 'tier';
+    const color = single ? seg.tier.color : '#e2b04a';
+    box.style.setProperty('--rc-tier', color);
+    box.style.setProperty('--rc-ink', inkFor(color));
+    rcBg(color, 700);
+    const wrap = h('div', 'rc-grid-wrap');
+    const title = h('div', 'rc-grid-title');
+    if (single) {
+      const chip = h('span', 'rc-chip'); chip.textContent = seg.tier.label;
+      chip.style.cssText = `background:${color};color:${inkFor(color)}`;
+      title.append(chip, document.createTextNode(` ${seg.entries.length === 1 ? 'The one' : `All ${seg.entries.length}`}`));
+    } else title.textContent = `All ${seg.entries.length} games`;
+    const grid = h('div', 'rc-grid');
+    const list = [...seg.entries].sort((a, b) => a.rank - b.rank);
+    const W = innerWidth * 0.92, H = innerHeight * 0.86 - 110;
+    let th = 40;
+    for (let t = Math.min(H * 0.6, 340); t >= 40; t -= 4) {
+      let x = 0, rows = 1;
+      for (const e of list) { const w = t * state.items[e.id].ar; if (x + w > W && x > 0) { rows++; x = 0; } x += w + 14; }
+      if (rows * (t + (t >= 110 ? 36 : 14)) <= H) { th = t; break; }
+    }
+    box.style.setProperty('--th', `${th}px`);
+    const tiles = list.map((e) => {
+      const it = state.items[e.id];
+      const cell = h('div', 'rc-gt');
+      cell.style.setProperty('--ar', it.ar);
+      cell.style.setProperty('--rc-tier', e.tier.color);
+      cell.style.setProperty('--rc-ink', inkFor(e.tier.color));
+      const b = h('b'); b.textContent = e.rank;
+      cell.append(b, h('img', '', { src: it.src, alt: it.name, draggable: 'false' }));
+      if (th >= 110) { const s = h('span'); s.textContent = it.name; cell.append(s); }
+      grid.append(cell);
+      return cell;
+    });
+    wrap.append(title, grid);
+    if (last) {
+      const end = h('div', 'rc-end');
+      const again = h('button', 'rc-btn is-primary', { type: 'button' }); again.textContent = 'Watch again';
+      const done = h('button', 'rc-btn', { type: 'button' }); done.textContent = 'Close';
+      again.addEventListener('click', () => rcGo(0));
+      done.addEventListener('click', closeRecap);
+      end.append(again, done);
+      wrap.append(end);
+    }
+    box.append(wrap);
+
+    const E = 'cubic-bezier(.16,.9,.25,1)';
+    rcAnim(title, [{ opacity: 0, transform: 'translateY(2vh)' }, { opacity: 1, transform: 'none' }], { duration: 600 * sp, easing: E, fill: 'both' });
+    const stagger = Math.min(110, 1700 / Math.max(1, tiles.length));
+    tiles.forEach((cell, i) => rcAnim(cell, rm ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(5vh) scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 520 * sp, delay: (350 + i * stagger) * sp, easing: E, fill: 'both' }));
+    if (last) rcAnim(wrap.querySelector('.rc-end'), [{ opacity: 0 }, { opacity: 1 }], { duration: 600 * sp, delay: (700 + tiles.length * stagger) * sp, fill: 'both' });
+    rcLater(250 * sp, () => { rcChord(0.9, [1, 1.26, 1.5], 261.6, 1.1, 0.07); });
+    if (!last && recapPrefs.advance === 'manual') rcLater((900 + tiles.length * stagger) * sp, () => rcHint(sc));
+    else if (!last) {
+      const stay = (3200 + tiles.length * stagger) * sp;
+      rcLater(stay, () => rcAnim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 * sp, fill: 'both' }));
+      rcLater(stay + 440 * sp, rcNext);
+    }
+  }
+
+  /* --- running the show --- */
+
+  function rcGo(i) {
+    if (rc.ending) return;
+    const n = rc.plan.scenes.length;
+    rc.i = clamp(i, 0, n - 1);
+    rc.el.hint.getAnimations().forEach((a) => a.cancel());
+    rc.el.hint.textContent = '';
+    rc.sp = RC_SPEEDS[recapPrefs.speed] || 1;
+    rc.clock.q = [];
+    rc.sceneAt = rc.clock.t;
+    rcNewBus();
+    rc.el.scene.replaceChildren();
+    rc.el.fx.replaceChildren();
+    const box = rc.el.scene;
+    box.getAnimations().forEach((a) => a.cancel());
+    const sc = rc.plan.scenes[rc.i];
+    if (sc.type === 'title') rcTitle(sc, box);
+    else if (sc.type === 'reveal') rcReveal(sc, box);
+    else rcGrid(sc, box, rc.i === n - 1);
+    // progress and counter
+    const games = rc.plan.scenes.slice(0, rc.i + 1).filter((s) => s.type === 'reveal').length;
+    rc.el.count.textContent = `${games} of ${rc.plan.games}`;
+    rc.el.bar.style.width = `${((rc.i + 1) / n) * 100}%`;
+    rc.el.bar.style.backgroundColor = sc.type === 'reveal' ? sc.tier.color : (sc.seg.tier ? sc.seg.tier.color : '#e2b04a');
+    if (rc.paused) rc.el.scene.getAnimations({ subtree: true }).forEach((a) => a.pause());
+  }
+
+  function rcNext() {
+    if (rc.i < rc.plan.scenes.length - 1) rcGo(rc.i + 1);
+    else if (recapPrefs.autoClose) rcEndShow();
+  }
+
+  // After the last game: fade to black, then close.
+  function rcEndShow() {
+    if (rc.ending) return;
+    rc.ending = true;
+    rcAnim(rc.el.stage, [{ opacity: 1 }, { opacity: 0 }], { duration: 700 * rc.sp, easing: 'ease-in', fill: 'both' });
+    rcLater(760 * rc.sp, closeRecap);
+  }
+
+  // Click mode: once a scene has settled, tell the viewer how to go on.
+  function rcHint(sc) {
+    const last = rc.i >= rc.plan.scenes.length - 1;
+    const what = sc.type === 'title' ? 'to start' : last ? (recapPrefs.autoClose ? 'to finish' : '') : sc.type === 'grid' ? 'to continue' : 'for the next game';
+    if (!what && !(last && sc.type === 'reveal')) return;
+    rc.el.hint.textContent = what ? `Click or press → ${what}` : 'Press Esc to close, or ← to go back';
+    rcAnim(rc.el.hint, [{ opacity: 0, transform: 'translate(-50%, 1.4vh)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 500 * rc.sp, easing: 'ease-out', fill: 'both' });
+  }
+  function rcPrev() { rcGo(rc.clock.t - rc.sceneAt > 1800 ? rc.i : rc.i - 1); }
+
+  function rcShowControls() {
+    recapEl.classList.remove('is-idle');
+    clearTimeout(rc.idleTimer);
+    rc.idleTimer = setTimeout(() => { if (!rc.paused) recapEl.classList.add('is-idle'); }, 2600);
+  }
+
+  function rcCycleSpeed() {
+    const order = ['fast', 'normal', 'slow'];
+    recapPrefs.speed = order[(order.indexOf(recapPrefs.speed) + 1) % 3];
+    rc.el.speedBtn.textContent = { fast: 'Fast', normal: 'Normal', slow: 'Slow' }[recapPrefs.speed];
+    saveSettings();
+  }
+
+  function rcToggleSound() {
+    recapPrefs.sound = !recapPrefs.sound;
+    rc.el.soundBtn.innerHTML = recapPrefs.sound ? ICON.soundOn : ICON.soundOff;
+    rc.el.soundBtn.setAttribute('aria-pressed', String(recapPrefs.sound));
+    if (!recapPrefs.sound && rc.bus) { try { rc.bus.gain.setTargetAtTime(0, rc.bus.ctx.currentTime, 0.02); } catch { /* ignore */ } }
+    else rcNewBus();
+    saveSettings();
+  }
+
+  function rcBuildChrome() {
+    const mkBtn = (cls, label, html, fn) => {
+      const b = h('button', `rc-btn ${cls}`, { type: 'button', 'aria-label': label, title: label });
+      b.innerHTML = html;
+      b.addEventListener('click', (e) => { e.stopPropagation(); fn(); if (e.detail) recapEl.focus({ preventScroll: true }); });
+      return b;
+    };
+    const stage = h('div', 'rc-stage');
+    const bgs = h('div', 'rc-bgs');
+    const scene = h('div', 'rc-scene');
+    const fx = h('div', 'rc-fx');
+    const flash = h('div', 'rc-flash');
+    const hint = h('div', 'rc-hint', { 'aria-live': 'polite' });
+    stage.append(bgs, scene, flash, fx, h('div', 'rc-vignette'), h('div', 'rc-grain'), hint);
+
+    const top = h('div', 'rc-bar top');
+    const info = h('div', 'rc-top-info');
+    info.innerHTML = `${ICON.recap}<span>ReCap</span>`;
+    const count = h('span', 'rc-count');
+    info.append(count);
+    top.append(info);
+    const bottom = h('div', 'rc-bar bottom');
+    const controls = h('div', 'rc-controls');
+    const prev = mkBtn('', 'Back (Left arrow)', ICON.prev, rcPrev);
+    const playBtn = mkBtn('', 'Pause (Space)', ICON.pause, () => rcSetPaused(!rc.paused));
+    const next = mkBtn('', 'Next (Right arrow)', ICON.next, rcNext);
+    const speedBtn = mkBtn('is-text', 'Speed', '', rcCycleSpeed);
+    speedBtn.textContent = { fast: 'Fast', normal: 'Normal', slow: 'Slow' }[recapPrefs.speed];
+    const soundBtn = mkBtn('', 'Sound (M)', recapPrefs.sound ? ICON.soundOn : ICON.soundOff, rcToggleSound);
+    const closeBtn = mkBtn('', 'Close (Esc)', SVG.close, closeRecap);
+    controls.append(prev, playBtn, next, speedBtn, soundBtn, closeBtn);
+    const progress = h('div', 'rc-progress');
+    const bar = h('i');
+    progress.append(bar);
+    bottom.append(controls, progress);
+    recapEl.replaceChildren(stage, top, bottom);
+    Object.assign(rc.el, { stage, bgs, scene, fx, flash, hint, count, bar, playBtn, speedBtn, soundBtn, top, bottom });
+    playBtn.hidden = recapPrefs.advance === 'manual';
+    rcAnim(top, [{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+    rcAnim(bottom, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+  }
+
+  async function launchRecap(ids, fsReq) {
+    const plan = buildRecapPlan(ids);
+    if (!plan.scenes.length) return;
+    const uniq = [...new Set(plan.scenes.filter((s) => s.type === 'reveal').map((s) => s.id))];
+    rc.imgs = {};
+    await Promise.all(uniq.map((id) => new Promise((res) => {
+      const im = new Image();
+      rc.imgs[id] = im;
+      im.onload = im.onerror = () => res();
+      im.src = state.items[id].src;
+      setTimeout(res, 4000);
+    })));
+    rc.fs = await fsReq;
+    rc.plan = plan; rc.paused = false; rc.clock = { t: 0, q: [] }; rc.i = -1; rc.pausedAnims = []; rc.bus = null; rc.ending = false;
+    rc.open = true; rcActive = true;
+    recapEl.classList.remove('is-idle');
+    rcBuildChrome();
+    if (!recapEl.open) recapEl.showModal();
+    rcShowControls();
+    cancelAnimationFrame(rc.raf);
+    rc.last = 0;
+    rc.raf = requestAnimationFrame(rcLoop);
+    rcGo(0);
+    recapEl.focus({ preventScroll: true });
+  }
+
+  function closeRecap() {
+    if (recapEl.open) recapEl.close();
+  }
+
+  recapEl.addEventListener('close', () => {
+    rc.open = false; rcActive = false;
+    cancelAnimationFrame(rc.raf);
+    clearTimeout(rc.idleTimer);
+    rc.clock.q = [];
+    if (rc.bus) { try { rc.bus.gain.setTargetAtTime(0, rc.bus.ctx.currentTime, 0.03); } catch { /* ignore */ } rc.bus = null; }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    recapEl.replaceChildren();
+    rc.plan = null; rc.imgs = {};
+    if (document.fullscreenElement) { const f = document.exitFullscreen(); if (f && f.catch) f.catch(() => {}); }
+  });
+
+  // Leaving fullscreen with Esc ends the show too.
+  document.addEventListener('fullscreenchange', () => {
+    if (rc.open && rc.fs && !document.fullscreenElement) closeRecap();
+  });
+
+  recapEl.addEventListener('pointermove', rcShowControls);
+  recapEl.addEventListener('pointerdown', rcShowControls);
+  recapEl.addEventListener('click', (e) => {
+    if (e.target.closest('.rc-controls, .rc-end, .rc-bar')) return;
+    if (recapPrefs.advance === 'manual') { if (rc.clock.t - rc.sceneAt > 400) rcNext(); return; }   // ignore an accidental double click
+    rcSetPaused(!rc.paused);
+  });
+  recapEl.addEventListener('keydown', (e) => {
+    if (!rc.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k === ' ' && e.target.closest && e.target.closest('button')) return;     // a focused button handles Space itself
+    if (k === ' ' && recapPrefs.advance === 'manual') { e.preventDefault(); rcNext(); }
+    else if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); rcSetPaused(!rc.paused); }
+    else if (k === 'ArrowRight' || k === 'n' || k === 'N') { e.preventDefault(); rcNext(); }
+    else if (k === 'ArrowLeft' || k === 'p' || k === 'P') { e.preventDefault(); rcPrev(); }
+    else if (k === 'm' || k === 'M') { e.preventDefault(); rcToggleSound(); }
+    else if (k === 'f' || k === 'F') {
+      e.preventDefault();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => { rc.fs = true; }, () => {});
+    }
+    rcShowControls();
   });
 
   /* ------------------------------------------------------------------ */
@@ -2790,6 +4029,21 @@
           fxOn = prefs.fx !== 'off';
           syncFxBtn();
           fxSound = prefs.sound === 'on';
+          const r = prefs.recap;
+          if (r && typeof r === 'object') {
+            if (r.order === 'down' || r.order === 'up') recapPrefs.order = r.order;
+            if (r.numbering === 'tier' || r.numbering === 'overall') recapPrefs.numbering = r.numbering;
+            if (r.speed in RC_SPEEDS) recapPrefs.speed = r.speed;
+            if (r.advance === 'auto' || r.advance === 'manual') recapPrefs.advance = r.advance;
+            if (typeof r.sound === 'boolean') recapPrefs.sound = r.sound;
+            if (typeof r.autoClose === 'boolean') recapPrefs.autoClose = r.autoClose;
+            if (typeof r.summary === 'boolean') recapPrefs.summary = r.summary;
+            if (typeof r.titles === 'boolean') recapPrefs.titles = r.titles;
+            if (Array.isArray(r.effects)) {
+              const ok = Object.keys(RC_EFFECTS).filter((id) => r.effects.includes(id));
+              if (ok.length) recapPrefs.effects = ok;
+            }
+          }
         }
       }
 
@@ -2853,6 +4107,7 @@
     get state() { return state; },
     get meta() { return meta; },
     exportPng, renderPng, switchList, newList, openQuick, fxFlyIn, openHelp, loadSamples,
+    recap: { open: openRecapSetup, launch: launchRecap, state: rc, tick: rcTick, close: closeRecap, prefs: recapPrefs },
     get version() { return APP_VERSION; },
   };
 })();

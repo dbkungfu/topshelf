@@ -52,7 +52,7 @@ Adding the same picture twice is skipped, so you won't get duplicates.
 
 **Lists.** Click the list title at the top to switch lists, add a new one or duplicate the current one. **⋯ > Reset list** clears the current list.
 
-**Toolbar.** From left to right: tile size (S, M, L), show or hide game names, the movie camera (cinematic effect on or off), the eye (hover preview), and the palette (themes).
+**Toolbar.** From left to right: tile size (S, M, L), show or hide game names, the movie camera (cinematic effect on or off), the eye (hover preview), the palette (themes), and the screen with a play button (ReCap).
 
 **Saving and sharing.** **Export PNG** gives you a picture of your tier list, and the arrow beside it can copy the image or share it. **⋯ > Back up all lists** saves everything, pictures included, as one file, and **⋯ > Import backup** brings it back.
 
@@ -69,10 +69,39 @@ Press **?** in the app for a short how-to.
 
 You can host your own copy so you can open it from any browser:
 
-- **GitHub Pages:** unzip the download, upload all files to your repository, go to Settings > Pages > Deploy from a branch > `main` / root.
+- **GitHub Pages:** in this repository, go to Settings > Pages > Deploy from a branch > `main` / root.
 - **Netlify:** unzip the download and drop the folder onto <https://app.netlify.com/drop> to get your own link.
 
 Your lists are still saved on the computer you use, never on the host. The link isn't password-protected, so share it only with people you trust. I'm not affiliated with Netlify or GitHub. Free plans have usage limits; if you use up the allowance, the hosted link stops working until it resets or you upgrade (the downloaded copy is unaffected).
+
+## Updates
+
+### How to update
+
+Your lists are not stored inside the app. They live in the folder you chose when you first opened it, so updating the app doesn't touch them.
+
+1. *(Optional)* Click **⋯ > Back up all lists** first, just to be safe.
+2. Click the green **Code** button on this page, then **Download ZIP**, and unzip it.
+3. Copy the new `index.html`, `app.js` and `styles.css` over the old ones.
+4. Open `index.html` and choose the **same lists folder** as before.
+
+Keep your lists folder outside the app folder, and don't delete it. Press **?** in the app and open **About** to see your version. If you host your own copy (GitHub Pages or Netlify), upload the new files the same way as before; your lists stay on your computer.
+
+### What's new
+
+**v1.13.0** (3 Dec 2026): The ReCap setup is more compact and fits on one screen. Game names are hidden during the reveal unless you tick **Show game names**.
+
+**v1.12.0**: New ReCap reveal style, **Shaker**. The game rattles while blurred, then slowly comes into focus.
+
+**v1.11.0**: ReCap skips the tier summary screen by default. Tick **Show a summary after each tier** to bring it back.
+
+**v1.10.0**: New ReCap reveal style, **Splatter** (paint balloons burst and the game shows through), and a stretchier **Elastic**.
+
+<img src="docs/splatter.png" alt="ReCap Splatter reveal" width="220">
+
+**v1.9.1: ReCap.** Plays the tiers you pick as a full-screen count-down show, from the last game up to #1, with a gold finale for #1. Choose how each game is revealed (Flip, Elastic, Lightspeed, Builder, Spinner, Slam and more); tick several and each game gets a random one. Start it from the screen-with-play-button icon in the toolbar. **Space** pauses, **← →** step, **Esc** exits.
+
+<img src="docs/recap.gif" alt="ReCap counting down to number one" width="260">
 
 ## License
 

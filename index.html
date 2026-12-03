@@ -52,6 +52,7 @@
       <button type="button" id="fxBtn" class="btn btn-ghost btn-icon fx-btn" aria-pressed="true" aria-label="Cinematic effect" title="Cinematic effect: on"></button>
       <button type="button" id="previewBtn" class="btn btn-ghost btn-icon preview-btn" aria-pressed="true" aria-label="Hover preview" title="Hover preview: on"></button>
       <button type="button" id="themeBtn" class="btn btn-ghost btn-icon theme-btn" aria-label="Theme" title="Theme" aria-haspopup="menu" aria-expanded="false"></button>
+      <button type="button" id="recapBtn" class="btn btn-ghost btn-icon recap-btn" aria-label="ReCap" title="ReCap: count down your tiers full screen" aria-haspopup="dialog"></button>
       <div class="split">
         <button type="button" id="exportBtn" class="btn btn-primary split-main">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -106,7 +107,7 @@
   </main>
 
   <footer class="app-footer">
-    <span>Top Shelf <span class="js-version">v1.6.1</span></span>
+    <span>Top Shelf <span class="js-version">v1.13.0</span></span>
     <span aria-hidden="true">·</span>
     <button type="button" class="link-btn" data-help="howto">How to use</button>
     <span aria-hidden="true">·</span>
@@ -180,7 +181,7 @@
       <svg class="help-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><g fill="#161a21"><rect x="7.5" y="5" width="5" height="8" rx="1"/><rect x="13.5" y="7.5" width="4.5" height="5.5" rx="1"/><rect x="19.5" y="4.5" width="5" height="8.5" rx="1"/><rect x="6" y="13" width="20" height="2.5" rx="1"/><g opacity=".5"><rect x="8" y="18" width="6" height="6" rx="1"/><rect x="15.5" y="19.5" width="5" height="4.5" rx="1"/></g><rect x="6" y="24" width="20" height="2.5" rx="1"/></g></svg>
       <div class="help-titles">
         <h2 id="helpTitle">Top Shelf</h2>
-        <p>Rank your board game collection <span class="help-version js-version">v1.6.1</span></p>
+        <p>Rank your board game collection <span class="help-version js-version">v1.13.0</span></p>
       </div>
       <button type="button" class="icon-btn help-close" id="helpClose" aria-label="Close">
         <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2L2 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -217,7 +218,11 @@
           </article>
           <article class="help-card">
             <h3><span class="help-n">6</span>Toolbar</h3>
-            <p>Tile size, game names, <strong>movie camera</strong> (Cinematic effect), eye (hover preview), palette (themes).</p>
+            <p>Tile size, game names, <strong>movie camera</strong> (Cinematic effect), eye (hover preview), palette (themes), screen with a play button (ReCap).</p>
+          </article>
+          <article class="help-card">
+            <h3><span class="help-n">7</span>ReCap</h3>
+            <p>Counts your tiers down full screen. Tick the tiers, press <strong>Start</strong>. Pick how each game is revealed (several styles = a random one per game). It plays itself, or waits for your click. <kbd>Space</kbd> pauses, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Esc</kbd> exits.</p>
           </article>
         </div>
 
@@ -233,7 +238,7 @@
         <p class="help-lead">A free, fast way to rank your board games into tiers. No account, no ads.</p>
 
         <dl class="about-list">
-          <div><dt>Version</dt><dd><strong class="js-version">v1.6.1</strong> <span class="about-muted">· <span id="aboutDate">26 November 2026</span></span></dd></div>
+          <div><dt>Version</dt><dd><strong class="js-version">v1.13.0</strong> <span class="about-muted">· <span id="aboutDate">26 November 2026</span></span></dd></div>
           <div><dt>Designed by</dt><dd><strong>dbkungfu@bgg</strong>, with AI assistance</dd></div>
           <div><dt>Saving to</dt><dd id="aboutSaving">…</dd></div>
           <div><dt>Privacy</dt><dd>Everything stays on your computer. Nothing is uploaded.</dd></div>
@@ -259,6 +264,69 @@
     </div>
     <p class="folder-note">Works in Chrome and Edge. Top Shelf only reads and writes inside the folder you pick.</p>
   </dialog>
+
+  <dialog id="recapSetup" class="dialog recap-setup" aria-labelledby="recapSetupTitle">
+    <h3 id="recapSetupTitle">ReCap</h3>
+    <p class="rc-lead">Count your tiers down on a full-screen show.</p>
+    <div class="rc-scroll">
+      <div class="rc-cols">
+        <div class="rc-col">
+          <div class="rc-sec">
+            <div class="rc-sec-head"><span class="rc-sec-title">Tiers</span><span class="rc-sec-links"><button type="button" class="link-btn" id="recapAll">All</button><button type="button" class="link-btn" id="recapNone">None</button></span></div>
+            <div id="recapTiers" class="rc-tier-rows"></div>
+          </div>
+          <div class="rc-sec rc-checks">
+            <label class="rc-check"><input type="checkbox" id="recapSoundChk" checked><span>Sound</span></label>
+            <label class="rc-check"><input type="checkbox" id="recapTitlesChk"><span>Show game names</span></label>
+            <label class="rc-check"><input type="checkbox" id="recapSummaryChk"><span>Show a summary after each tier</span></label>
+            <label class="rc-check"><input type="checkbox" id="recapCloseChk"><span>Close after the last game</span></label>
+          </div>
+        </div>
+        <div class="rc-col">
+          <div class="rc-sec">
+            <span class="rc-sec-title" id="recapOrderLbl">Order</span>
+            <div class="rc-seg" role="group" aria-labelledby="recapOrderLbl">
+              <button type="button" data-opt="order" data-val="down" aria-pressed="true">Count down</button>
+              <button type="button" data-opt="order" data-val="up" aria-pressed="false">Count up</button>
+            </div>
+            <p class="rc-note" id="recapOrderHint"></p>
+          </div>
+          <div class="rc-sec" id="recapNumberingSec" hidden>
+            <span class="rc-sec-title" id="recapNumLbl">Numbering</span>
+            <div class="rc-seg" role="group" aria-labelledby="recapNumLbl">
+              <button type="button" data-opt="numbering" data-val="tier" aria-pressed="true">Within each tier</button>
+              <button type="button" data-opt="numbering" data-val="overall" aria-pressed="false">Across all tiers</button>
+            </div>
+          </div>
+          <div class="rc-sec">
+            <span class="rc-sec-title" id="recapAdvLbl">Moving on</span>
+            <div class="rc-seg" role="group" aria-labelledby="recapAdvLbl">
+              <button type="button" data-opt="advance" data-val="auto" aria-pressed="true">Automatic</button>
+              <button type="button" data-opt="advance" data-val="manual" aria-pressed="false">Click for next</button>
+            </div>
+          </div>
+          <div class="rc-sec">
+            <span class="rc-sec-title" id="recapSpeedLbl">Speed</span>
+            <div class="rc-seg" role="group" aria-labelledby="recapSpeedLbl">
+              <button type="button" data-opt="speed" data-val="fast" aria-pressed="false">Fast</button>
+              <button type="button" data-opt="speed" data-val="normal" aria-pressed="true">Normal</button>
+              <button type="button" data-opt="speed" data-val="slow" aria-pressed="false">Slow</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="rc-sec">
+        <div class="rc-sec-head"><span class="rc-sec-title" id="recapFxLbl">Reveal style</span><span class="rc-note" id="recapFxHint"></span></div>
+        <div id="recapFx" class="rc-fx-grid" role="group" aria-labelledby="recapFxLbl"></div>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="recapCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="recapStart">Start ReCap</button>
+    </div>
+  </dialog>
+
+  <dialog id="recapStage" class="recap" aria-label="ReCap"></dialog>
 
   <dialog id="renameDialog" class="dialog">
     <form method="dialog" id="renameForm">
