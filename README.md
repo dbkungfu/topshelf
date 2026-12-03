@@ -89,7 +89,9 @@ Keep your lists folder outside the app folder, and don't delete it. Press **?** 
 
 ### What's new
 
-**v1.13.0** (3 Dec 2026): The ReCap setup is more compact and fits on one screen. Game names are hidden during the reveal unless you tick **Show game names**.
+**v1.13.1** (3 Dec 2026): The version number now shows next to the app name.
+
+**v1.13.0**: The ReCap setup is more compact and fits on one screen. Game names are hidden during the reveal unless you tick **Show game names**.
 
 **v1.12.0**: New ReCap reveal style, **Shaker**. The game rattles while blurred, then slowly comes into focus.
 

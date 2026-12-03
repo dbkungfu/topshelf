@@ -129,6 +129,11 @@ svg { display: block; }
   color: var(--text);
 }
 
+.brand-ver {
+  align-self: flex-end; margin: 0 0 2px -4px; padding: 2px 6px; border-radius: 6px;
+  font: 600 11px/1 var(--font-display); letter-spacing: .02em; color: var(--muted);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 .list-title { display: block; min-width: 0; }
 .list-title input {
   width: 100%; max-width: 480px;
@@ -817,7 +822,7 @@ body.names-on .tile-name { display: block; }
   .quick-art img { max-height: 34vh; }
   .quick-side { padding: 18px; }
   .quick-name { font-size: 20px; }
-  .brand-name { display: none; }
+  .brand-name, .brand-ver { display: none; }
   .toolbar .btn-ghost span { display: none; }
   .toolbar .btn-ghost { width: 36px; padding: 0; }
   :root { --label-w: 64px; }

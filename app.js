@@ -15,7 +15,7 @@
   ];
 
   // Bump these for each release; the number shows in the footer, the ⋯ menu and the About page.
-  const APP_VERSION = '1.13.0';
+  const APP_VERSION = '1.13.1';
   const APP_RELEASED = '2026-12-03';
 
   const uid = () => Math.random().toString(36).slice(2, 9);
