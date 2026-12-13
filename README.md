@@ -89,7 +89,11 @@ Keep your lists folder outside the app folder, and don't delete it. Press **?** 
 
 ### What's new
 
-**v1.13.1** (3 Dec 2026): The version number now shows next to the app name.
+**v1.15.0**: Pick a **Stage** for the ReCap show: Classic, **Table** (green felt, a warm lamp and scattered game pieces), **Showtime** (velvet curtains, footlights and a spotlight) or **Hex isle** (a tabletop island of hex tiles on the sea). These don't depend on the app theme.
+
+**v1.14.1** (3 Dec 2026): The About page links to my GitHub profile.
+
+**v1.13.1**: The version number now shows next to the app name.
 
 **v1.13.0**: The ReCap setup is more compact and fits on one screen. Game names are hidden during the reveal unless you tick **Show game names**.
 
@@ -107,6 +111,6 @@ Keep your lists folder outside the app folder, and don't delete it. Press **?** 
 
 ## License
 
-Top Shelf is free for **non-commercial** use under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may not sell it or use it for commercial gain.
+Top Shelf is free for **non-commercial** use under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may not sell it or use it for commercial gain.
 
 Made by dbkungfu for fun, with AI assistance. Box art shown in the app belongs to its publishers and artists.

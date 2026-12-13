@@ -991,6 +991,8 @@ body.quick-opening .tile, body.quick-opening .zoom-scrim, body.quick-opening .zo
 .about-list dt { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
 .about-list dd { margin: 0; color: var(--text-dim); font-size: 13.5px; line-height: 1.5; }
 .about-muted { color: var(--muted); }
+.about-list a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.about-list a:hover { text-decoration-thickness: 2px; }
 .help-changes { margin: 0; padding-left: 20px; color: var(--text-dim); font-size: 13.5px; line-height: 1.7; }
 .help-changes li::marker { color: var(--accent); }
 
@@ -1577,3 +1579,54 @@ body {
   .rc-fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .rc-name[hidden] { display: none; }
+
+/* ReCap stages: optional looks for the show screen (independent of the app theme) */
+.rc-seg.is-tight { display: flex; width: 100%; }
+.rc-seg.is-tight button { flex: 1 1 auto; padding: 0 6px; font-size: 12.5px; white-space: nowrap; }
+.rc-deco { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.rc-deco i, .rc-deco div { position: absolute; display: block; }
+@media (prefers-reduced-motion: reduce) { .rc-deco *, .rc-deco i, .rc-deco div { animation: none !important; } }
+
+/* Table: top-down game night. Green felt, a warm lamp, wooden rails and scattered pieces */
+.recap[data-stage="table"] .rc-stage { background: radial-gradient(ellipse 85% 80% at 50% 46%, #2f8a62 0%, #1b5d42 42%, #0d3526 78%, #07201a 100%); }
+.recap[data-stage="table"] .rc-bg { opacity: .35; }
+.tb-felt { inset: 0; opacity: .55; mix-blend-mode: multiply; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1  0 0 0 0 .3  0 0 0 0 .2  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>"); }
+.tb-lamp { inset: 0; mix-blend-mode: screen; background: radial-gradient(ellipse 48% 56% at 50% 46%, rgba(255, 233, 180, .30), rgba(255, 233, 180, .08) 55%, transparent 78%); }
+.tb-rail { top: 0; bottom: 0; width: 2.6vw; background: linear-gradient(90deg, #6a4224, #3e2412 55%, #2a180b); box-shadow: inset -.5vmin 0 1.2vmin rgba(0, 0, 0, .55), .6vmin 0 2.4vmin rgba(0, 0, 0, .6); }
+.tb-rail.l { left: 0; }
+.tb-rail.r { right: 0; transform: scaleX(-1); }
+.tb-piece { width: var(--s); height: var(--s); left: calc(var(--x) * 1% - var(--s) / 2); top: calc(var(--y) * 1% - var(--s) / 2); transform: rotate(var(--r)); animation: tb-float var(--t) ease-in-out infinite alternate; animation-delay: var(--d); filter: drop-shadow(.5vmin .9vmin .8vmin rgba(0, 0, 0, .5)); will-change: transform; }
+.tb-piece svg { display: block; width: 100%; height: 100%; }
+@keyframes tb-float { from { transform: translate(0, 0) rotate(var(--r)); } to { transform: translate(.5vmin, -1.1vmin) rotate(calc(var(--r) + 5deg)); } }
+
+/* Showtime: theatre. Velvet curtains, footlights, a spotlight and chasing marquee bulbs */
+.recap[data-stage="showtime"] .rc-stage { background: radial-gradient(ellipse 72% 62% at 50% 36%, #6a2466 0%, #34104a 46%, #12051d 100%); }
+.recap[data-stage="showtime"] .rc-bg { opacity: .3; }
+.sh-spot { left: 50%; top: 0; width: 86vmin; height: 86vh; margin-left: -43vmin; clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%); mix-blend-mode: screen; background: linear-gradient(rgba(255, 238, 196, .26), rgba(255, 238, 196, .05) 85%); }
+.sh-floor { left: 0; right: 0; bottom: 0; height: 24vh; background: repeating-linear-gradient(90deg, transparent 0 9vw, rgba(0, 0, 0, .38) 9vw calc(9vw + 2px)), linear-gradient(#3b200c, #170b05); box-shadow: 0 -2px 0 #d9a84a, 0 -1.2vmin 3vmin rgba(255, 196, 100, .25); }
+.sh-pool { left: 50%; bottom: 3vh; width: 78vmin; height: 15vh; margin-left: -39vmin; border-radius: 50%; background: radial-gradient(ellipse, rgba(255, 222, 160, .5), transparent 70%); mix-blend-mode: screen; }
+.sh-drape { top: 0; bottom: 0; width: 21vw; filter: drop-shadow(0 0 2.6vmin rgba(0, 0, 0, .75)); }
+.sh-drape::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 93% 16%, 83% 38%, 77% 60%, 80% 80%, 92% 100%, 0 100%); animation: sh-fold 11s ease-in-out infinite alternate;
+  background: linear-gradient(rgba(0, 0, 0, .5), transparent 26%, transparent 72%, rgba(0, 0, 0, .55)),
+    repeating-linear-gradient(90deg, #470912 0, #a31c2c 1.5vw, #5e0d1a 3vw, #3a0610 4.2vw); background-size: 100% 100%, 4.2vw 100%; }
+.sh-drape.l { left: 0; }
+.sh-drape.r { right: 0; transform: scaleX(-1); }
+@keyframes sh-fold { from { background-position: 0 0, 0 0; } to { background-position: 0 0, .55vw 0; } }
+.sh-valance { left: 0; right: 0; top: 7vh; height: 4.4vh; background: radial-gradient(circle at 50% 0, #8f1626 0 62%, transparent 64%) 0 0 / 6vw 100% repeat-x; filter: drop-shadow(0 .6vmin .8vmin rgba(0, 0, 0, .55)); }
+.sh-valance::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1.1vh; background: linear-gradient(#f7dc86, #b9893b); }
+.sh-bulbs { left: 21vw; right: 21vw; display: flex; justify-content: space-between; }
+.sh-bulbs.t { top: 8.1vh; }
+.sh-bulbs.b { bottom: 8.4vh; }
+.sh-bulb { position: relative !important; width: 1.5vmin; height: 1.5vmin; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, #ffeaa8 38%, #f0b03c 82%); box-shadow: 0 0 1.6vmin .5vmin rgba(255, 196, 90, .7); animation: sh-chase 1.3s steps(1) infinite; }
+.sh-bulb:nth-child(even) { animation-delay: -.65s; }
+@keyframes sh-chase { 0% { opacity: 1; } 50% { opacity: .3; } }
+
+/* Hex isle: a tabletop island of terrain tiles, rocking gently on the sea */
+.recap[data-stage="hex"] .rc-stage { background: radial-gradient(ellipse 80% 75% at 50% 46%, #1a86a3 0%, #0d5470 50%, #05293b 100%); }
+.recap[data-stage="hex"] .rc-bg { opacity: .3; }
+.hx-sea { inset: -10%; opacity: .7; background: repeating-linear-gradient(115deg, transparent 0 9vmin, rgba(255, 255, 255, .06) 9vmin 11vmin); animation: hx-shimmer 26s linear infinite; }
+@keyframes hx-shimmer { from { transform: translateX(0); } to { transform: translateX(-11vmin); } }
+.hx-map { inset: 0; width: 100%; height: 100%; }
+.hx-row { animation: hx-bob 5.5s ease-in-out infinite alternate; }
+@keyframes hx-bob { from { transform: translateY(.35px); } to { transform: translateY(-.7px); } }
+.hx-dim { inset: 0; background: radial-gradient(ellipse 34% 50% at 50% 46%, rgba(2, 22, 34, .78), rgba(2, 22, 34, .35) 62%, transparent 100%); }

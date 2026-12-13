@@ -15,7 +15,7 @@
   ];
 
   // Bump these for each release; the number shows in the footer, the ⋯ menu and the About page.
-  const APP_VERSION = '1.13.1';
+  const APP_VERSION = '1.15.0';
   const APP_RELEASED = '2026-12-03';
 
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -617,7 +617,7 @@
   let fxOn = true;          // user setting (lists/settings.json)
   let fxSound = false;      // whoosh + thud, off unless the user turns it on
   let rcActive = false;     // ReCap is on screen: it has its own sound setting
-  const recapPrefs = { order: 'down', numbering: 'tier', speed: 'normal', advance: 'auto', sound: true, autoClose: false, summary: false, titles: false, effects: ['flip'] };
+  const recapPrefs = { order: 'down', numbering: 'tier', speed: 'normal', advance: 'auto', sound: true, autoClose: false, summary: false, titles: false, stage: 'classic', effects: ['flip'] };
   const flying = new Set(); // ids of tiles currently hidden because their flyer is in the air
   const landing = new Set(); // ids whose flyer is on its way to a new place (so closing a dialog must not reveal them early)
   const fxLayer = h('div', 'fx-layer', { 'aria-hidden': 'true' });
@@ -2720,6 +2720,7 @@
 
   /* --- setup dialog --- */
 
+  const RC_STAGES = ['classic', 'table', 'showtime', 'hex'];
   let recapPicked = new Set();
 
   function recapGamesIn(ids) {
@@ -3803,6 +3804,83 @@
     saveSettings();
   }
 
+  // Optional "stage" looks for the show: a decorative layer behind everything (CSS-driven, pauses with the show).
+  const TB_PIECES = [
+    // [x%, y%, size vmin, rotation, kind, colour]
+    [86, 18, 9, 18, 'die', 6], [93, 34, 6.5, -24, 'meeple', '#e0453a'], [80, 30, 5, 10, 'cube', '#f2c230'], [90, 52, 7, 32, 'card', '#f6f0e0'],
+    [82, 66, 6, -14, 'meeple', '#3d7be0'], [93, 74, 8, 12, 'die', 3], [78, 84, 5.5, 20, 'coin', '#f2c230'], [88, 87, 5, -30, 'cube', '#3fae5b'],
+    [66, 86, 6, 8, 'meeple', '#f2c230'], [52, 88, 4.6, 40, 'cube', '#e0453a'], [38, 87, 6.4, -10, 'coin', '#e0453a'], [27, 85, 7.5, 24, 'die', 5],
+    [10, 84, 6.5, -18, 'meeple', '#3fae5b'], [5, 70, 5, 30, 'cube', '#3d7be0'], [7, 24, 8, -12, 'card', '#f6f0e0'], [16, 14, 6, 14, 'meeple', '#a35bff'],
+    [30, 13, 5, -36, 'cube', '#ff7a1a'], [45, 12, 6, 22, 'coin', '#3d7be0'], [62, 13, 7.5, -8, 'die', 2], [75, 11, 5, 28, 'cube', '#3fae5b'],
+  ];
+  const TB_SVG = {
+    meeple: (c) => `<svg viewBox="0 0 24 24"><path fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width=".7" stroke-linejoin="round" d="M12 2.2c-1.9 0-3.2 1.3-3.2 3 0 .9.3 1.6.8 2.1C7.7 7.8 5.2 8.6 3.2 10c-.8.6-.6 1.6.3 2l3.2 1.5c.5.2.6.8.2 1.2L4.5 17c-.7.7-.2 1.8.8 1.8h4.4c.5 0 .9-.3 1.1-.8l1.2-2.2 1.2 2.2c.2.5.6.8 1.1.8h4.4c1 0 1.5-1.1.8-1.8l-2.4-2.3c-.4-.4-.3-1 .2-1.2l3.2-1.5c.9-.4 1.1-1.4.3-2-2-1.4-4.5-2.2-6.4-2.7.5-.5.8-1.2.8-2.1 0-1.7-1.3-3-3.2-3z"/><path fill="rgba(255,255,255,.28)" d="M12 3.4c-1 0-1.7.7-1.7 1.6 0 .4.1.7.3 1 .5-.4 1-.5 1.4-.5s.9.1 1.4.5c.2-.3.3-.6.3-1 0-.9-.7-1.6-1.7-1.6z"/></svg>`,
+    cube: (c) => `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/><rect x="4.6" y="4.6" width="14.8" height="6" rx="2.2" fill="rgba(255,255,255,.26)"/><rect x="3" y="15" width="18" height="6" rx="3" fill="rgba(0,0,0,.2)"/></svg>`,
+    coin: (c) => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.2"/><circle cx="12" cy="12" r="3" fill="rgba(255,255,255,.35)"/></svg>`,
+    card: (c) => `<svg viewBox="0 0 24 24"><rect x="5" y="1.5" width="14" height="21" rx="2.2" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width=".7"/><path d="M12 7l3.2 5-3.2 5-3.2-5z" fill="#d23a3a"/><circle cx="7.6" cy="4.8" r="1" fill="#d23a3a"/><circle cx="16.4" cy="19.2" r="1" fill="#d23a3a"/></svg>`,
+    die: (n) => {
+      const P = { 1: [[12, 12]], 2: [[7.5, 7.5], [16.5, 16.5]], 3: [[7.5, 7.5], [12, 12], [16.5, 16.5]], 4: [[7.5, 7.5], [16.5, 7.5], [7.5, 16.5], [16.5, 16.5]], 5: [[7.5, 7.5], [16.5, 7.5], [12, 12], [7.5, 16.5], [16.5, 16.5]], 6: [[7.5, 6.8], [16.5, 6.8], [7.5, 12], [16.5, 12], [7.5, 17.2], [16.5, 17.2]] };
+      return `<svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="4.2" fill="#f7f1e3" stroke="rgba(0,0,0,.35)" stroke-width=".8"/><rect x="3.4" y="3.4" width="17.2" height="7" rx="3" fill="rgba(255,255,255,.7)"/>${P[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="${n === 1 ? '#d23a3a' : '#23201c'}"/>`).join('')}</svg>`;
+    },
+  };
+
+  function rcHexMap() {
+    const R = 9.3, W = Math.sqrt(3) * R, rows = [];
+    const terr = [
+      ['#2f7a47', '#1d5230', 'forest'], ['#2f7a47', '#1d5230', 'forest'], ['#2f7a47', '#1d5230', 'forest'],
+      ['#e2bb40', '#a98418', 'field'], ['#e2bb40', '#a98418', 'field'], ['#e2bb40', '#a98418', 'field'],
+      ['#8cc65c', '#5d9438', 'pasture'], ['#8cc65c', '#5d9438', 'pasture'], ['#8cc65c', '#5d9438', 'pasture'],
+      ['#c4623c', '#8c3b1e', 'hills'], ['#c4623c', '#8c3b1e', 'hills'],
+      ['#808a9d', '#575f70', 'mountain'], ['#808a9d', '#575f70', 'mountain'],
+      ['#dec78c', '#b09a5c', 'desert'],
+    ];
+    const nums = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+    const glyph = (kind, cx, cy) => {
+      const t = (x, y, w, h, f) => `<path d="M${cx + x - w / 2} ${cy + y + h / 2}L${cx + x} ${cy + y - h / 2}L${cx + x + w / 2} ${cy + y + h / 2}z" fill="${f}"/>`;
+      if (kind === 'forest') return t(-2.8, 1.8, 3.4, 4.2, 'rgba(8,50,24,.55)') + t(0, -.4, 3.8, 4.8, 'rgba(8,50,24,.62)') + t(2.9, 1.9, 3.4, 4.2, 'rgba(8,50,24,.55)');
+      if (kind === 'field') return [-2.6, 0, 2.6].map((y) => `<rect x="${cx - 4}" y="${cy + y - .5}" width="8" height="1" rx=".5" fill="rgba(120,80,10,.5)"/>`).join('');
+      if (kind === 'pasture') return [[-2.6, 1.4], [2.4, 2.2], [.2, -2.2]].map(([x, y]) => `<circle cx="${cx + x}" cy="${cy + y}" r="1.45" fill="rgba(255,255,255,.7)"/>`).join('');
+      if (kind === 'hills') return [[-2.4, -1.4], [2.4, -1.4], [-4.2, 1.6], [0, 1.6], [4.2, 1.6]].map(([x, y]) => `<rect x="${cx + x - 1.8}" y="${cy + y - .8}" width="3.6" height="1.6" rx=".3" fill="rgba(90,25,10,.45)"/>`).join('');
+      if (kind === 'mountain') return t(-2.4, 1.4, 5.2, 5.6, 'rgba(40,46,60,.55)') + t(2.2, .4, 5.8, 7, 'rgba(40,46,60,.65)') + `<path d="M${cx + 2.2} ${cy - 3.1}l1.2 1.6-1.2-.6-1.2.6z" fill="rgba(255,255,255,.8)"/>`;
+      return `<path d="M${cx - 5} ${cy + 1.5}q2.5-3 5 0t5 0" fill="none" stroke="rgba(120,90,30,.5)" stroke-width="1" stroke-linecap="round"/><path d="M${cx - 5} ${cy - 1.5}q2.5-3 5 0t5 0" fill="none" stroke="rgba(120,90,30,.4)" stroke-width="1" stroke-linecap="round"/>`;
+    };
+    for (let r = -1; r <= 7; r++) {
+      let g = `<g class="hx-row" style="animation-delay:-${((r + 1) * 0.62).toFixed(2)}s">`;
+      for (let q = -1; q <= 10; q++) {
+        const cx = q * W + (r % 2 ? W / 2 : 0), cy = r * 1.5 * R + 4;
+        const [top, side, kind] = terr[Math.floor(Math.random() * terr.length)];
+        const pts = (dy, k) => Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 30); return `${(cx + Math.cos(a) * R * k).toFixed(2)},${(cy + dy + Math.sin(a) * R * k).toFixed(2)}`; }).join(' ');
+        g += `<polygon points="${pts(1.1, 0.95)}" fill="${side}"/><polygon points="${pts(0, 0.95)}" fill="${top}"/><polygon points="${pts(0, 0.8)}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".35"/>`;
+        if (kind === 'desert' || Math.random() < 0.55) g += glyph(kind, cx, cy);
+        if (kind !== 'desert' && Math.random() < 0.5) {
+          const n = nums[Math.floor(Math.random() * nums.length)], hot = n === 6 || n === 8;
+          g += `<circle cx="${cx.toFixed(2)}" cy="${(cy + .4).toFixed(2)}" r="3" fill="#f4e8c8" stroke="#8a6d3b" stroke-width=".35"/><text x="${cx.toFixed(2)}" y="${(cy + 1.9).toFixed(2)}" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-weight="800" font-size="4.2" fill="${hot ? '#c8281e' : '#3a2a10'}">${n}</text>`;
+        }
+      }
+      rows.push(g + '</g>');
+    }
+    return `<svg class="hx-map" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${rows.join('')}</svg>`;
+  }
+
+  function rcBuildDeco(kind) {
+    const d = h('div', 'rc-deco');
+    if (kind === 'table') {
+      let html = '<div class="tb-felt"></div><div class="tb-lamp"></div><div class="tb-rail l"></div><div class="tb-rail r"></div>';
+      TB_PIECES.forEach(([x, y, sz, rot, type, col], i) => {
+        html += `<div class="tb-piece" style="--x:${x};--y:${y};--s:${sz}vmin;--r:${rot}deg;--t:${rand(7, 13).toFixed(1)}s;--d:-${rand(0, 9).toFixed(1)}s">${TB_SVG[type](col)}</div>`;
+      });
+      d.innerHTML = html;
+    } else if (kind === 'showtime') {
+      const bulbs = (n) => '<i class="sh-bulb"></i>'.repeat(n);
+      d.innerHTML = `<i class="sh-spot"></i><div class="sh-floor"></div><i class="sh-pool"></i>`
+        + `<div class="sh-drape l"></div><div class="sh-drape r"></div><div class="sh-valance"></div>`
+        + `<div class="sh-bulbs t">${bulbs(24)}</div><div class="sh-bulbs b">${bulbs(24)}</div>`;
+    } else if (kind === 'hex') {
+      d.innerHTML = `<i class="hx-sea"></i>${rcHexMap()}<i class="hx-dim"></i>`;
+    }
+    return d;
+  }
+
   function rcBuildChrome() {
     const mkBtn = (cls, label, html, fn) => {
       const b = h('button', `rc-btn ${cls}`, { type: 'button', 'aria-label': label, title: label });
@@ -3816,7 +3894,8 @@
     const fx = h('div', 'rc-fx');
     const flash = h('div', 'rc-flash');
     const hint = h('div', 'rc-hint', { 'aria-live': 'polite' });
-    stage.append(bgs, scene, flash, fx, h('div', 'rc-vignette'), h('div', 'rc-grain'), hint);
+    recapEl.dataset.stage = RC_STAGES.includes(recapPrefs.stage) ? recapPrefs.stage : 'classic';
+    stage.append(bgs, rcBuildDeco(recapEl.dataset.stage), scene, flash, fx, h('div', 'rc-vignette'), h('div', 'rc-grain'), hint);
 
     const top = h('div', 'rc-bar top');
     const info = h('div', 'rc-top-info');
@@ -4039,6 +4118,7 @@
             if (typeof r.autoClose === 'boolean') recapPrefs.autoClose = r.autoClose;
             if (typeof r.summary === 'boolean') recapPrefs.summary = r.summary;
             if (typeof r.titles === 'boolean') recapPrefs.titles = r.titles;
+            if (RC_STAGES.includes(r.stage)) recapPrefs.stage = r.stage;
             if (Array.isArray(r.effects)) {
               const ok = Object.keys(RC_EFFECTS).filter((id) => r.effects.includes(id));
               if (ok.length) recapPrefs.effects = ok;
