@@ -18,9 +18,13 @@ No account, no ads, no install. Everything stays on your own computer.
 - **Save automatically** to a folder you choose, with one-click backup and restore.
 - **Export** your tier list as a PNG, copy it, or share it.
 - **Pick a look** from 18 themes: dark, light, genres (War, Horror, Sci-fi, Fantasy, Solo, Pirates, Party, Eurogame), game parts (Card table, Hex trader, Chip stack, Chess club, Co-op map) and a few just for fun (Dice night, Meeple party, Dungeon crawl).
+- **Square or original covers**, with the Unranked games beside the tiers or below them (**⋯ > Covers and layout**).
+- **ReCap**: play your tiers as a full-screen count-down show, from the last game up to #1, with a gold finale. Pick reveal styles and a stage. **Space** pauses, **← →** step, **Esc** exits.
 - **Cinematic effect** (just for fun, easy to turn off): new covers fly in, ranked games hop into their tier with a little landing thud, and the rank popup flips out of the tile you click.
 
 ![The rank popup flips out of the tile you click](docs/cinematic-flip.gif)
+
+<img src="docs/recap.gif" alt="ReCap counting down to number one" width="260">
 
 ## Get started
 
@@ -89,25 +93,11 @@ Keep your lists folder outside the app folder, and don't delete it. Press **?** 
 
 ### What's new
 
+**v1.16.0** (13 Dec 2026): New **⋯ > Covers and layout** menu. Show box covers as **squares** (the default, for a tidy uniform look) or in their **original** shape; the PNG export follows your choice. Pick the **layout**: tiers on the left with Unranked on the right, or tiers on top with Unranked below. In the side-by-side layout, Unranked now runs down to the bottom tier.
+
 **v1.15.0**: Pick a **Stage** for the ReCap show: Classic, **Table** (green felt, a warm lamp and scattered game pieces), **Showtime** (velvet curtains, footlights and a spotlight) or **Hex isle** (a tabletop island of hex tiles on the sea). These don't depend on the app theme.
 
 **v1.14.1** (3 Dec 2026): The About page links to my GitHub profile.
-
-**v1.13.1**: The version number now shows next to the app name.
-
-**v1.13.0**: The ReCap setup is more compact and fits on one screen. Game names are hidden during the reveal unless you tick **Show game names**.
-
-**v1.12.0**: New ReCap reveal style, **Shaker**. The game rattles while blurred, then slowly comes into focus.
-
-**v1.11.0**: ReCap skips the tier summary screen by default. Tick **Show a summary after each tier** to bring it back.
-
-**v1.10.0**: New ReCap reveal style, **Splatter** (paint balloons burst and the game shows through), and a stretchier **Elastic**.
-
-<img src="docs/splatter.png" alt="ReCap Splatter reveal" width="220">
-
-**v1.9.1: ReCap.** Plays the tiers you pick as a full-screen count-down show, from the last game up to #1, with a gold finale for #1. Choose how each game is revealed (Flip, Elastic, Lightspeed, Builder, Spinner, Slam and more); tick several and each game gets a random one. Start it from the screen-with-play-button icon in the toolbar. **Space** pauses, **← →** step, **Esc** exits.
-
-<img src="docs/recap.gif" alt="ReCap counting down to number one" width="260">
 
 ## License
 
