@@ -15,8 +15,8 @@
   ];
 
   // Bump these for each release; the number shows in the footer, the ⋯ menu and the About page.
-  const APP_VERSION = '1.15.0';
-  const APP_RELEASED = '2026-12-03';
+  const APP_VERSION = '1.16.0';
+  const APP_RELEASED = '2026-12-13';
 
   const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -53,6 +53,7 @@
     share: ico('M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M5 10v6.5h10V10'),
     backup: ico('M4 6.5C4 5.1 6.7 4 10 4s6 1.1 6 2.5S13.3 9 10 9 4 7.9 4 6.5zM4 6.5v7C4 14.9 6.7 16 10 16s6-1.1 6-2.5v-7M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5'),
     import: ico('M10 12.5V3M10 3L6.5 6.5M10 3l3.5 3.5M4 14v2.5h12V14'),
+    layout: ico('M3.5 4.5h13v11h-13zM11.5 4.5v11M5.5 7h4M5.5 10h4M5.5 13h4'),
     palette: ico('M10 3a7 7 0 1 0 0 14c1.1 0 1.6-.8 1.3-1.6-.3-.9.1-1.9 1.2-1.9H14a3 3 0 0 0 3-3C17 6 14 3 10 3zM6.6 9.2v.01M9 6.6v.01M12.4 7v.01'),
     movie: ico('M9.1 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM14.6 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM4 9h7a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 4 9zM12.5 11.5l5-2v7l-5-2'),
     movieOff: ico('M9.1 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM14.6 5.5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM4 9h7a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 4 9zM12.5 11.5l5-2v7l-5-2M3 2.5l14 15'),
@@ -419,6 +420,8 @@
       preview: document.documentElement.dataset.preview === 'off' ? 'off' : 'on',
       fx: fxOn ? 'on' : 'off',
       sound: fxSound ? 'on' : 'off',
+      cover: coverShape,
+      layout: boardLayout,
       recap: { ...recapPrefs },
     })).catch(() => { /* the banner already tells the user saving is unavailable */ });
   }
@@ -616,6 +619,10 @@
 
   let fxOn = true;          // user setting (lists/settings.json)
   let fxSound = false;      // whoosh + thud, off unless the user turns it on
+  let coverShape = 'square'; // 'square' (uniform tiles, art cropped to fit) or 'original' (each box's own shape)
+  let boardLayout = 'side';  // 'side' (tiers left, Unranked right) or 'stacked' (tiers on top, Unranked below)
+  // The shape a cover is drawn at on the board, in the PNG and in the ReCap closing grid.
+  const tileAr = (item) => (coverShape === 'square' ? 1 : item.ar);
   let rcActive = false;     // ReCap is on screen: it has its own sound setting
   const recapPrefs = { order: 'down', numbering: 'tier', speed: 'normal', advance: 'auto', sound: true, autoClose: false, summary: false, titles: false, stage: 'classic', effects: ['flip'] };
   const flying = new Set(); // ids of tiles currently hidden because their flyer is in the air
@@ -998,7 +1005,7 @@
     const item = state.items[id];
     const tile = h('div', 'tile', { tabindex: '0', role: 'listitem', 'aria-label': item.name, title: item.name });
     tile.dataset.id = id;
-    tile.style.setProperty('--ar', item.ar);
+    tile.style.setProperty('--ar', tileAr(item));
     if (flying.has(id)) tile.style.visibility = 'hidden';
 
     const img = h('img', '', { src: item.src, alt: '', draggable: 'false' });
@@ -1129,12 +1136,31 @@
       const cs = getComputedStyle(zone);
       const availW = zone.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
       const gap = parseFloat(cs.columnGap) || 6;
-      const ars = tier.items.map((id) => state.items[id].ar);
+      const ars = tier.items.map((id) => tileAr(state.items[id]));
       const h = fitTileHeight(ars, availW, gap, base, TILE_MIN);
       if (h < base) zone.style.setProperty('--tile', h + 'px'); else zone.style.removeProperty('--tile');
       zone.dataset.compact = h < COMPACT_BELOW ? '1' : '';
       zone.dataset.shrunk = h < base ? '1' : '';
     });
+    sizeTray();
+  }
+
+  // Side-by-side layout: Unranked runs down to the bottom tier, and is never shorter than three tier rows.
+  // (CSS still caps it at the window height, so it keeps sticking while a long board scrolls.)
+  const trayEl = document.querySelector('.tray');
+  function sizeTray() {
+    if (!trayEl) return;
+    if (boardLayout !== 'side') { trayEl.style.removeProperty('--tray-h'); return; }
+    const top = trayEl.getBoundingClientRect().top, b = board.getBoundingClientRect();
+    const row = board.querySelector('.tier');
+    const minRow = row ? parseFloat(getComputedStyle(row).minHeight) || row.offsetHeight : 108;
+    // On a long board the tray sticks under the top bar; once scrolled to the end it rides up with the board,
+    // so it must be short enough to still clear the top bar there (or its header slides under it).
+    const ws = trayEl.parentElement.getBoundingClientRect();
+    const below = document.documentElement.scrollHeight - scrollY - ws.bottom + (parseFloat(getComputedStyle(trayEl.parentElement).paddingBottom) || 0);
+    const cap = innerHeight - (parseFloat(getComputedStyle(trayEl).top) || 0) - below;
+    const h = Math.max(Math.min(b.bottom - top, cap), b.top - top + minRow * 3);
+    trayEl.style.setProperty('--tray-h', `${Math.round(h)}px`);
   }
 
   let layoutRaf = 0;
@@ -1142,6 +1168,9 @@
     cancelAnimationFrame(layoutRaf);
     layoutRaf = requestAnimationFrame(layoutTiers);
   }).observe(board);
+  // The stats line above the board can change height without resizing the board itself.
+  new ResizeObserver(() => requestAnimationFrame(sizeTray)).observe(document.querySelector('.board-wrap'));
+  addEventListener('resize', () => requestAnimationFrame(sizeTray));
 
   /* ------------------------------------------------------------------ */
   /* Toast & dialogs                                                   */
@@ -2024,10 +2053,10 @@
     // Layout pass: same "max 2 rows per tier, shrink to fit" rule as the on-screen board
     const availW = W - LABEL_W - PAD * 2;
     const rows = state.tiers.map((t) => {
-      const th = fitTileHeight(t.items.map((id) => state.items[id].ar), availW, GAP, TH, 28);
+      const th = fitTileHeight(t.items.map((id) => tileAr(state.items[id])), availW, GAP, TH, 28);
       let x = LABEL_W + PAD, y = PAD, lines = 1;
       const placed = t.items.map((id) => {
-        const w = Math.ceil(th * state.items[id].ar);
+        const w = Math.ceil(th * tileAr(state.items[id]));
         if (x + w > W - PAD && x > LABEL_W + PAD) { x = LABEL_W + PAD; y += th + GAP; lines++; }
         const p = { id, x, y, w };
         x += w + GAP;
@@ -2666,6 +2695,44 @@
     if (fxSound) { playThud(0.6); toast('Cinematic sounds on'); } else toast('Cinematic sounds off');
   }
 
+  /* Cover shape and board layout (saved in lists/settings.json) */
+  function applyCover(shape, rerender) {
+    coverShape = shape === 'original' ? 'original' : 'square';
+    document.documentElement.dataset.cover = coverShape;
+    if (rerender) render();
+  }
+  function applyLayout(layout) {
+    boardLayout = layout === 'stacked' ? 'stacked' : 'side';
+    document.documentElement.dataset.layout = boardLayout;
+    requestAnimationFrame(layoutTiers);
+  }
+  function setCover(shape) {
+    if (shape === coverShape) return;
+    applyCover(shape, true);
+    saveSettings();
+    toast(coverShape === 'square' ? 'Square covers' : 'Original cover shapes');
+  }
+  function setLayout(layout) {
+    if (layout === boardLayout) return;
+    applyLayout(layout);
+    saveSettings();
+    toast(boardLayout === 'stacked' ? 'Unranked moved below the tiers' : 'Unranked moved beside the tiers');
+  }
+  applyCover(coverShape, false);
+  applyLayout(boardLayout);
+
+  function openViewMenu(anchor) {
+    openMenu(anchor, [
+      { heading: 'Cover shape' },
+      { label: 'Square', sub: 'Uniform tiles', checked: coverShape === 'square', onClick: () => setCover('square') },
+      { label: 'Original', sub: "Each box's own shape", checked: coverShape === 'original', onClick: () => setCover('original') },
+      { separator: true },
+      { heading: 'Layout' },
+      { label: 'Side by side', sub: 'Unranked on the right', checked: boardLayout === 'side', onClick: () => setLayout('side') },
+      { label: 'Stacked', sub: 'Unranked below', checked: boardLayout === 'stacked', onClick: () => setLayout('stacked') },
+    ]);
+  }
+
   $('#moreBtn').addEventListener('click', () => {
     openMenu($('#moreBtn'), [
       { heading: 'This list' },
@@ -2683,6 +2750,7 @@
       ...(storeMode === 'memory' && FOLDER_SUPPORTED ? [{ label: 'Choose a save folder…', icon: ICON.folder, onClick: chooseFolderNow }] : []),
       { separator: true },
       { label: 'Theme', icon: ICON.palette, sub: themeById(currentTheme()).name, onClick: () => setTimeout(() => openThemeMenu($('#moreBtn')), 0) },
+      { label: 'Covers and layout', icon: ICON.layout, sub: `${coverShape === 'square' ? 'Square' : 'Original'} · ${boardLayout === 'stacked' ? 'Stacked' : 'Side by side'}`, onClick: () => setTimeout(() => openViewMenu($('#moreBtn')), 0) },
       { label: 'Cinematic effect', icon: ICON.movie, checked: fxOn, sub: reducedMotion.matches ? 'Paused: reduced motion' : (fxOn ? 'On' : 'Off'), onClick: toggleFx },
       { label: 'Cinematic sounds', icon: fxSound ? ICON.soundOn : ICON.soundOff, checked: fxSound, sub: fxSound ? 'On' : 'Off', onClick: toggleFxSound },
       { label: previewEnabled() ? 'Turn off hover preview' : 'Turn on hover preview', icon: previewEnabled() ? ICON.eyeOff : ICON.eye, onClick: () => previewBtn.click() },
@@ -3689,14 +3757,14 @@
     let th = 40;
     for (let t = Math.min(H * 0.6, 340); t >= 40; t -= 4) {
       let x = 0, rows = 1;
-      for (const e of list) { const w = t * state.items[e.id].ar; if (x + w > W && x > 0) { rows++; x = 0; } x += w + 14; }
+      for (const e of list) { const w = t * tileAr(state.items[e.id]); if (x + w > W && x > 0) { rows++; x = 0; } x += w + 14; }
       if (rows * (t + (t >= 110 ? 36 : 14)) <= H) { th = t; break; }
     }
     box.style.setProperty('--th', `${th}px`);
     const tiles = list.map((e) => {
       const it = state.items[e.id];
       const cell = h('div', 'rc-gt');
-      cell.style.setProperty('--ar', it.ar);
+      cell.style.setProperty('--ar', tileAr(it));
       cell.style.setProperty('--rc-tier', e.tier.color);
       cell.style.setProperty('--rc-ink', inkFor(e.tier.color));
       const b = h('b'); b.textContent = e.rank;
@@ -4108,6 +4176,8 @@
           fxOn = prefs.fx !== 'off';
           syncFxBtn();
           fxSound = prefs.sound === 'on';
+          applyCover(prefs.cover, false);
+          applyLayout(prefs.layout);
           const r = prefs.recap;
           if (r && typeof r === 'object') {
             if (r.order === 'down' || r.order === 'up') recapPrefs.order = r.order;

@@ -1630,3 +1630,15 @@ body {
 .hx-row { animation: hx-bob 5.5s ease-in-out infinite alternate; }
 @keyframes hx-bob { from { transform: translateY(.35px); } to { transform: translateY(-.7px); } }
 .hx-dim { inset: 0; background: radial-gradient(ellipse 34% 50% at 50% 46%, rgba(2, 22, 34, .78), rgba(2, 22, 34, .35) 62%, transparent 100%); }
+
+
+/* ---------- Layout option: tiers on top, Unranked below ---------- */
+/* The tray sits under the board and never covers a tier; dragging a tile near the window edge scrolls the page. */
+:root[data-layout="stacked"] .workspace { grid-template-columns: minmax(0, 1fr); }
+:root[data-layout="stacked"] .tray { position: static; max-height: none; }
+:root[data-layout="stacked"] .tray-zone { min-height: calc(var(--tile) + 24px); max-height: 60vh; }
+
+/* Side by side: the tray's height is set from the board (see sizeTray in app.js) */
+@media (min-width: 1081px) {
+  :root:not([data-layout="stacked"]) .tray { height: var(--tray-h, auto); }
+}
